@@ -2,44 +2,55 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { Logo } from './Logo';
 
-const LINKS = [
-  { href: '/', label: 'Draw' },
-  { href: '/dashboard', label: 'Dashboard' },
-  { href: '/how', label: 'How it works' },
-];
+export const GITHUB_URL = 'https://github.com/Jeremyliu-621/doodlebot';
 
 export function SiteNav() {
   const path = usePathname();
+  const [scrolled, setScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 6);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const inDashboard = path.startsWith('/dashboard');
+
   return (
-    <header className="border-b border-ink/15 bg-paper">
-      <nav className="mx-auto flex h-14 max-w-6xl items-center gap-8 px-5">
-        <Link href="/" className="font-hand text-3xl font-bold leading-none tracking-tight">
-          doodlebot
+    <header
+      className={`fixed inset-x-0 top-0 z-50 bg-bg/85 px-6 backdrop-blur-md transition-colors ${
+        scrolled || inDashboard ? 'border-b border-line' : 'border-b border-transparent'
+      }`}
+    >
+      <div className="mx-auto flex h-12 max-w-[1300px] items-center justify-between">
+        <Link href="/" className="flex items-center gap-2">
+          <Logo className="h-[26px] w-[26px]" />
+          <span className="text-[17px] font-bold leading-none tracking-tight text-ink">doodlebot</span>
         </Link>
-        <ul className="flex gap-6 text-[15px]">
-          {LINKS.map(({ href, label }) => {
-            const active = href === '/' ? path === '/' : path.startsWith(href);
-            return (
-              <li key={href}>
-                <Link
-                  href={href}
-                  aria-current={active ? 'page' : undefined}
-                  className={active ? 'font-semibold text-ink' : 'text-pencil hover:text-ink'}
-                >
-                  {label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-        <a
-          href="https://github.com/Jeremyliu-621/doodlebot"
-          className="ml-auto text-[15px] text-pencil hover:text-ink"
-        >
-          Source on GitHub
-        </a>
-      </nav>
+
+        <div className="flex items-center gap-5">
+          <Link
+            href="/dashboard"
+            aria-current={inDashboard ? 'page' : undefined}
+            className={`text-[15px] transition-colors hover:text-ink ${inDashboard ? 'font-semibold text-ink' : 'text-muted'}`}
+          >
+            Dashboard
+          </Link>
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="hidden text-[15px] text-muted transition-colors hover:text-ink sm:inline">
+            GitHub
+          </a>
+          <Link
+            href="/#draw"
+            className="sketch-soft inline-flex h-8 items-center bg-ink px-4 text-[14px] font-semibold text-bg transition-transform hover:-translate-y-px"
+          >
+            Start drawing
+          </Link>
+        </div>
+      </div>
     </header>
   );
 }

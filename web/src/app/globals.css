@@ -1,62 +1,95 @@
 @import "tailwindcss";
 
-/* Graph paper. The grid is the surface you draw on, so it shows up wherever drawing or
-   measuring happens (the pad, the model card), and the rest of the page stays plain. */
+/* Charcoal ink on warm paper, drawn by hand. Same family as LeetMeow
+   (github.com/Jeremyliu-621/leetlock-site). */
 
 @theme inline {
-  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
-  --font-hand: var(--font-handwriting), "Comic Sans MS", cursive;
+  --font-hand: var(--font-shantell), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
-  --color-paper: #f4f6f1;
-  --color-sheet: #fbfcf9;
-  --color-grid: #d3e0d0;
-  --color-ink: #172033;
-  --color-pencil: #6a7180;
-  --color-marker: #ffe45c;
-  --color-redpen: #d9443a;
-  --color-ok: #2f7d4f;
+  --color-bg: #fbfaf6;
+  --color-paper: #ffffff;
+  --color-paper-2: #f4f0e8;
+  --color-ink: #3d3d3d;
+  --color-ink-soft: #5a5754;
+  --color-text: #2c2a28;
+  --color-muted: #6f6a64;
+  --color-faint: #a39d94;
+  --color-line: #e4ded2;
+  --color-line-strong: #d0c8b8;
+  --color-ok: #4a7c59;
+  --color-err: #b3503e;
 }
 
-html {
+:root {
   color-scheme: light;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  background: var(--color-paper);
-  color: var(--color-ink);
-  font-family: var(--font-sans);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-hand);
+  -webkit-font-smoothing: antialiased;
 }
 
-.graph {
-  background-color: var(--color-sheet);
-  background-image:
-    linear-gradient(var(--color-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
-  background-size: 24px 24px;
-  background-position: -1px -1px;
-}
-
-/* A highlighter stroke behind text: slightly uneven, like a real marker. */
-.marker {
-  background: linear-gradient(100deg, transparent 0 2%, var(--color-marker) 3% 96%, transparent 98%);
-  background-size: 100% 70%;
-  background-position: 0 80%;
-  background-repeat: no-repeat;
-  padding: 0 0.15em;
+::selection {
+  background-color: var(--color-ink);
+  color: var(--color-bg);
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-ink);
-  outline-offset: 2px;
+  outline: 2px dashed var(--color-ink);
+  outline-offset: 3px;
 }
 
-@keyframes scribble-in {
-  from { clip-path: inset(0 100% 0 0); }
-  to { clip-path: inset(0 0 0 0); }
+/* Hand-drawn, slightly wobbly outlines. */
+.sketch {
+  border: 2px solid var(--color-ink);
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
 }
-/* The bot's replies write themselves in, left to right. The one animated moment. */
-.write-in { animation: scribble-in 0.5s steps(14, end) both; }
+.sketch-alt {
+  border: 2px solid var(--color-ink);
+  border-radius: 15px 225px 15px 255px / 225px 15px 255px 15px;
+}
+.sketch-soft {
+  border: 1.5px solid var(--color-ink);
+  border-radius: 12px 6px 14px 8px / 8px 14px 6px 12px;
+}
+
+/* Nudge things off the grid by a hair. */
+.tilt-1 { transform: rotate(-1.2deg); }
+.tilt-2 { transform: rotate(0.8deg); }
+.tilt-3 { transform: rotate(-0.5deg); }
+
+/* Underline drawn by hand. */
+.hand-underline {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='12' viewBox='0 0 200 12'%3E%3Cpath d='M3 7 C 40 3, 80 10, 120 5 S 180 4, 197 7' fill='none' stroke='%233d3d3d' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 100% 0.5em;
+  padding-bottom: 0.18em;
+}
+
+/* Graph paper for the drawing pad. */
+.graph {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(var(--color-paper-2) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-paper-2) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@keyframes pop {
+  0% { transform: scale(0.97); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.animate-pop { animation: pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
-  .write-in { animation: none; }
+  html { scroll-behavior: auto; }
+  .animate-pop { animation: none; }
 }
