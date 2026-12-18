@@ -78,8 +78,8 @@ body {
 .graph {
   background-color: var(--color-paper);
   background-image:
-    linear-gradient(var(--color-paper-2) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-paper-2) 1px, transparent 1px);
+    linear-gradient(rgb(61 61 61 / 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(61 61 61 / 0.045) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
