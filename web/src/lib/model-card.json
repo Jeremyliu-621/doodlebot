@@ -1,0 +1,10 @@
+{
+  "val_accuracy": null,
+  "classes": 30,
+  "train_per_class": 18000,
+  "weights": null,
+  "megabytes": null,
+  "guess_ms": null,
+  "per_class": {},
+  "top_confusions": {}
+}
