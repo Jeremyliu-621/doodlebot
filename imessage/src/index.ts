@@ -55,16 +55,27 @@ async function chat(spaceId: string): Promise<string> {
 // Doodles that put something on the calendar wait for "when?" before they run, per conversation.
 const askWhen = new Map<string, { label: string; at: number; choices?: Map<string, string> }>();
 
-// The poll's choices: what the button says, and what we tell the model. Typing a time still works.
-function whenChoices(): [string, string][] {
-  const hour = Number(new Date().toLocaleString('en-US', { timeZone: TIMEZONE, hour: 'numeric', hour12: false }));
+// Picking a time takes two taps: a day, then an hour on that day. Each choice maps to what we tell
+// the model ("Saturday, December 19 at 3pm"), or for a day, to the next poll. Typing a time still works.
+const hourIn = (d: Date) => Number(d.toLocaleString('en-US', { timeZone: TIMEZONE, hour: 'numeric', hour12: false })) % 24;
+const dayName = (d: Date, opts: Intl.DateTimeFormatOptions) => d.toLocaleDateString('en-US', { timeZone: TIMEZONE, ...opts });
+const ampm = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
+
+function dayChoices(): [string, string][] {
+  const now = new Date();
   const out: [string, string][] = [['right now', 'now']];
-  if (hour < 16) out.push(['later today', 'today at 5pm']);
-  else if (hour < 20) out.push(['tonight', 'today at 8pm']);
-  out.push(['tomorrow morning', 'tomorrow at 9am'], ['tomorrow afternoon', 'tomorrow at 2pm']);
-  const sat = new Date().getDay() === 6 ? 'next saturday at 11am' : 'this saturday at 11am';
-  out.push(['saturday', sat]);
+  if (hourIn(now) < 21) out.push([hourIn(now) < 17 ? 'later today' : 'tonight', 'day:0']);
+  out.push(['tomorrow', 'day:1']);
+  for (const k of [2, 3]) out.push([dayName(new Date(now.getTime() + k * 86_400_000), { weekday: 'long' }).toLowerCase(), `day:${k}`]);
   return out;
+}
+
+function timeChoices(offset: number): [string, string][] {
+  const day = new Date(Date.now() + offset * 86_400_000);
+  const date = dayName(day, { weekday: 'long', month: 'long', day: 'numeric' });
+  const from = offset === 0 ? hourIn(new Date()) + 1 : 9;
+  const hours = offset === 0 ? [0, 1, 2, 3, 4].map((i) => from + i).filter((h) => h <= 22) : [9, 11, 13, 15, 17, 19];
+  return hours.map((h) => [ampm(h), `${date} at ${ampm(h)}`]);
 }
 const WHEN_TTL = 10 * 60_000;
 const makesEvent = (label: string) => ACTIONS[label]?.tools?.includes('GOOGLECALENDAR_CREATE_EVENT') ?? false;
@@ -135,7 +146,7 @@ for await (const [space, message] of app.messages) {
       const head = `a ${top.label}! (${Math.round(top.p * 100)}% sure)`;
       askWhen.delete(space.id);
       if (makesEvent(top.label)) {
-        const choices = whenChoices();
+        const choices = dayChoices();
         askWhen.set(space.id, { label: top.label, at: Date.now(), choices: new Map(choices) });
         return { text: `${head}\ni can ${ACTIONS[top.label]!.says}. when?`, poll: choices.map(([title]) => title) };
       }
@@ -150,11 +161,17 @@ for await (const [space, message] of app.messages) {
     continue;
   }
 
-  // A tap on the "when?" poll: run the doodle for that time.
+  // A tap on a "when?" poll: a day opens the hours for that day; an hour runs the doodle.
   if (c.type === 'poll_option' && c.selected) {
     const when = askWhen.get(space.id);
     const note = when?.choices?.get(c.title);
     if (!when || !note || Date.now() - when.at > WHEN_TTL) continue;
+    if (note.startsWith('day:')) {
+      const times = timeChoices(Number(note.slice(4)));
+      askWhen.set(space.id, { label: when.label, at: Date.now(), choices: new Map(times) });
+      await space.send(poll(`${c.title}, what time?`, times.map(([t]) => t)));
+      continue;
+    }
     askWhen.delete(space.id);
     const reply = await runWhen(space, userId, when.label, note, c.title);
     remember(space.id, { role: 'user', content: `(picked "${c.title}")` }, { role: 'assistant', content: reply });
