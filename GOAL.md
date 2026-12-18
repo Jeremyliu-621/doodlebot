@@ -38,5 +38,5 @@ on everything). A first pass with all of those looked generated; the plain doodl
 - [x] Clear crumples the sheet; pencil cursor; the empty pad suggests a doodle and draws it faintly
 - [x] Tap any of the thirty doodles to watch it drawn on the pad and guessed live
 - [x] Dashboard history as polaroids of your own doodles
-- [ ] Connected apps and model pages in the same style
-- [ ] Looks right on a phone; keyboard works everywhere; reduced motion respected
+- [x] Connected apps and model pages in the same style
+- [x] Looks right on a phone; keyboard works everywhere (the doodle cards are the keyboard way in); reduced motion respected
