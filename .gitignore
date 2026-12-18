@@ -1,0 +1,9 @@
+node_modules/
+.env
+.env.local
+.next/
+.vercel/
+__pycache__/
+.venv/
+model/data/
+model/checkpoints/
