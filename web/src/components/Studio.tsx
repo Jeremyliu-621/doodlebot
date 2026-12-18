@@ -9,7 +9,11 @@ import type { ActResponse } from '@/app/api/act/route';
 
 const SURE = 0.6; // below this the bot asks you to keep drawing
 
-// The drawing pad and the bot's side of the conversation.
+const button = 'sketch-soft inline-flex h-10 items-center px-5 text-[15px] font-bold transition-transform hover:-translate-y-px disabled:translate-y-0 disabled:opacity-60';
+const primary = `${button} bg-ink text-bg`;
+const secondary = `${button} bg-paper text-ink`;
+
+// The app itself, in a window: the pad on the left, the bot on the right.
 export function Studio() {
   const pad = useRef<PadHandle>(null);
   const [guesses, setGuesses] = useState<Guess[]>([]);
@@ -66,68 +70,90 @@ export function Studio() {
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <DoodlePad ref={pad} onGuess={onGuess} onClear={onClear} />
+    <div className="sketch overflow-hidden bg-paper">
+      <div className="flex h-10 items-center gap-3 border-b-2 border-ink px-4">
+        <span className="flex gap-1.5" aria-hidden>
+          <span className="size-3 rounded-full border-[1.5px] border-ink" />
+          <span className="size-3 rounded-full border-[1.5px] border-ink" />
+          <span className="size-3 rounded-full border-[1.5px] border-ink bg-ink" />
+        </span>
+        <span className="flex-1 text-center text-[14px] font-semibold text-ink">
+          {top && sure ? `a ${top.label}, probably` : 'untitled doodle'}
+        </span>
+        <span className="font-mono text-[12px] text-faint">{guesses.length ? `${ms.toFixed(1)}ms` : 'on-device'}</span>
+      </div>
 
-      <div className="flex flex-col border border-ink/25 bg-sheet">
-        <div className="flex-1 p-6">
-          {!top && (
-            <p className="font-hand text-3xl leading-snug text-pencil">
-              go on, draw something. i&apos;ll guess while you draw.
-            </p>
-          )}
+      <div className="grid md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="border-b-2 border-ink md:border-b-0 md:border-r-2">
+          <DoodlePad ref={pad} onGuess={onGuess} onClear={onClear} />
+        </div>
 
-          {top && action && (
-            <div key={`${top.label}-${sure}`} className="write-in font-hand text-3xl leading-snug">
-              {sure ? (
-                <p>
-                  {action.emoji} that&apos;s a <span className="marker">{top.label}</span>. i can {action.says}.
+        <div className="flex min-h-[320px] flex-col">
+          <div className="flex-1 p-6 sm:p-8">
+            {!top && (
+              <p className="text-[22px] font-semibold leading-snug text-ink">
+                Draw something. I&apos;ll guess while you draw.
+              </p>
+            )}
+
+            {top && action && (
+              <div key={`${top.label}-${sure}`} className="animate-pop">
+                <p className="text-[26px] font-extrabold leading-tight tracking-tight text-ink">
+                  <span className="mr-2">{action.emoji}</span>
+                  {sure ? (
+                    <>
+                      That&apos;s a <span className="hand-underline">{top.label}</span>.
+                    </>
+                  ) : (
+                    <>Is that a {top.label}?</>
+                  )}
                 </p>
-              ) : (
-                <p>
-                  {action.emoji} is that a <span className="marker">{top.label}</span>? keep going…
+                <p className="mt-2 text-[17px] leading-relaxed text-ink-soft">
+                  {sure ? `I can ${action.says}.` : 'Keep going, I’m not sure yet.'}
                 </p>
-              )}
-            </div>
-          )}
+              </div>
+            )}
 
-          {sure && action?.tool && !result && (
-            <form
-              className="mt-6 flex flex-col gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void act();
-              }}
-            >
-              <label htmlFor="note" className="text-sm text-pencil">
-                Anything I should know? (optional)
-              </label>
-              <div className="flex gap-2">
+            {sure && action?.tool && !result && (
+              <form
+                className="mt-6"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void act();
+                }}
+              >
+                <label htmlFor="note" className="text-[14px] text-muted">
+                  Anything I should know? (optional)
+                </label>
                 <input
                   id="note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="mom's birthday, friday"
-                  className="min-w-0 flex-1 border border-ink/25 bg-paper px-3 py-2 focus:border-ink"
+                  className="sketch-soft mt-1.5 block w-full bg-bg px-3 py-2 text-[16px] outline-none placeholder:text-faint"
                 />
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="border border-ink bg-marker px-5 py-2 font-semibold hover:brightness-95 disabled:opacity-60"
-                >
-                  {busy ? 'Working…' : 'Do it'}
+                <button type="submit" disabled={busy} className={`${primary} mt-3`}>
+                  {busy ? 'On it…' : 'Do it'}
                 </button>
-              </div>
-            </form>
-          )}
+              </form>
+            )}
 
-          {result && <Reply result={result} busy={busy} onConfirm={act} onDecline={() => {
-            setResult({ kind: 'said', text: 'ok, never mind.' });
-            log('declined', 'You said no');
-          }} onDismiss={() => setResult(null)} />}
+            {result && (
+              <Reply
+                result={result}
+                busy={busy}
+                onConfirm={act}
+                onDecline={() => {
+                  setResult({ kind: 'said', text: 'Okay, never mind.' });
+                  log('declined', 'You said no');
+                }}
+                onDismiss={() => setResult(null)}
+              />
+            )}
+          </div>
+
+          <Guesses guesses={guesses} />
         </div>
-
-        <Guesses guesses={guesses} ms={ms} />
       </div>
     </div>
   );
@@ -140,17 +166,19 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
   onDecline: () => void;
   onDismiss: () => void;
 }) {
-  if (result.kind === 'said') return <p className="write-in mt-6 font-hand text-3xl leading-snug">{result.text}</p>;
-  if (result.kind === 'error') return <p className="mt-6 text-redpen">{result.text}</p>;
+  if (result.kind === 'said') {
+    return <p className="animate-pop mt-6 text-[19px] font-semibold leading-snug text-ink">{result.text}</p>;
+  }
+  if (result.kind === 'error') return <p className="mt-6 text-[16px] text-err">{result.text}</p>;
   if (result.kind === 'connect') {
     return (
-      <div className="mt-6">
-        <p className="font-hand text-3xl leading-snug">first, let me into your {result.toolkit}.</p>
-        <div className="mt-3 flex gap-2">
-          <a href={result.url} target="_blank" rel="noreferrer" className="border border-ink bg-marker px-5 py-2 font-semibold">
+      <div className="animate-pop mt-6">
+        <p className="text-[17px] text-ink-soft">First, let me into your {result.toolkit}.</p>
+        <div className="mt-3 flex flex-wrap gap-3">
+          <a href={result.url} target="_blank" rel="noreferrer" className={primary}>
             Connect {result.toolkit}
           </a>
-          <button onClick={onDismiss} className="border border-ink/25 px-4 py-2 hover:border-ink">
+          <button onClick={onDismiss} className={secondary}>
             I&apos;ve connected it
           </button>
         </div>
@@ -158,17 +186,13 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
     );
   }
   return (
-    <div className="mt-6">
-      <p className="font-hand text-3xl leading-snug">{result.text}</p>
-      <div className="mt-3 flex gap-2">
-        <button
-          disabled={busy}
-          onClick={() => onConfirm({ tool: result.tool, args: result.args })}
-          className="border border-redpen bg-redpen px-5 py-2 font-semibold text-sheet hover:brightness-95 disabled:opacity-60"
-        >
-          {busy ? 'Working…' : 'Yes, do it'}
+    <div className="animate-pop mt-6">
+      <p className="text-[17px] leading-relaxed text-ink">{result.text}</p>
+      <div className="mt-3 flex gap-3">
+        <button disabled={busy} onClick={() => onConfirm({ tool: result.tool, args: result.args })} className={`${button} bg-err text-bg`} style={{ borderColor: 'var(--color-err)' }}>
+          {busy ? 'On it…' : 'Yes, do it'}
         </button>
-        <button onClick={onDecline} className="border border-ink/25 px-4 py-2 hover:border-ink">
+        <button onClick={onDecline} className={secondary}>
           No
         </button>
       </div>
@@ -177,26 +201,23 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
 }
 
 // The model's top three guesses, live.
-function Guesses({ guesses, ms }: { guesses: Guess[]; ms: number }) {
+function Guesses({ guesses }: { guesses: Guess[] }) {
   return (
-    <div className="border-t border-ink/15 px-6 py-4">
-      <div className="mb-2 flex justify-between text-sm text-pencil">
-        <span>What the model sees</span>
-        <span>{guesses.length ? `${ms.toFixed(1)} ms on this device` : 'runs in your browser'}</span>
-      </div>
+    <div className="border-t-2 border-dashed border-line px-6 py-4 sm:px-8">
+      <p className="mb-2 text-[13px] text-muted">What the model thinks</p>
       <ol className="space-y-1.5">
         {[0, 1, 2].map((i) => {
           const g = guesses[i];
           return (
-            <li key={i} className="grid grid-cols-[7.5rem_1fr_3rem] items-center gap-3 text-sm">
-              <span className={g ? 'truncate' : 'text-pencil/50'}>{g?.label ?? '—'}</span>
-              <span className="h-2 bg-grid/60">
+            <li key={i} className="grid grid-cols-[8rem_1fr_2.5rem] items-center gap-3 text-[14px]">
+              <span className={g ? 'truncate text-ink' : 'text-faint'}>{g?.label ?? '·'}</span>
+              <span className="h-2.5 overflow-hidden rounded-full bg-paper-2">
                 <span
-                  className={`block h-full ${i === 0 ? 'bg-marker' : 'bg-pencil/40'}`}
+                  className={`block h-full rounded-full ${i === 0 ? 'bg-ink' : 'bg-line-strong'}`}
                   style={{ width: `${(g?.p ?? 0) * 100}%`, transition: 'width 120ms linear' }}
                 />
               </span>
-              <span className="text-right tabular-nums">{g ? `${Math.round(g.p * 100)}%` : ''}</span>
+              <span className="text-right font-mono text-[12px] text-muted">{g ? `${Math.round(g.p * 100)}%` : ''}</span>
             </li>
           );
         })}

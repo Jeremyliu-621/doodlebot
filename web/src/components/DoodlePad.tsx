@@ -15,7 +15,7 @@ type Props = {
   onClear: () => void;
 };
 
-const INK = '#172033';
+const INK = '#2c2a28';
 
 // A sheet of graph paper you draw on with mouse, pen or finger. It guesses after every
 // stroke and, at most every 120ms, while you are still drawing.
@@ -103,7 +103,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
       const t = document.createElement('canvas');
       t.width = t.height = 96;
       const g = t.getContext('2d')!;
-      g.fillStyle = '#fbfcf9';
+      g.fillStyle = '#ffffff';
       g.fillRect(0, 0, 96, 96);
       g.drawImage(canvas.current!, 0, 0, 96, 96);
       return t.toDataURL('image/png');
@@ -131,21 +131,21 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
       <canvas
         ref={canvas}
         aria-label="Drawing pad. Draw with your mouse, pen or finger."
-        className="graph block aspect-square w-full touch-none cursor-crosshair border border-ink/25"
+        className="graph block aspect-square w-full touch-none cursor-crosshair"
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       />
       {empty && (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center font-hand text-3xl text-pencil/70">
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-[19px] text-faint">
           {ready ? 'draw a cake, a skull, a coffee cup…' : 'loading the model…'}
         </p>
       )}
       <button
         onClick={clear}
         disabled={empty}
-        className="absolute right-3 top-3 border border-ink/25 bg-sheet px-3 py-1 text-sm hover:border-ink disabled:opacity-0"
+        className="sketch-soft absolute right-3 top-3 bg-paper px-3 py-1 text-[14px] font-semibold text-ink transition-transform hover:-translate-y-px disabled:opacity-0"
       >
         Clear
       </button>
