@@ -99,7 +99,7 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
           {top ? <>a {top.label}{sure ? '.' : '?'}</> : <>Your turn.</>}
         </p>
         <p className="mt-3 min-h-[1.6em] text-[19px] text-ink-soft">
-          {!top ? 'I’ll guess while you draw. Each doodle does one thing.' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
+          {!top ? '' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
         </p>
 
         {!top && (
