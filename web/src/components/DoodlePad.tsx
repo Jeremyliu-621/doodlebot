@@ -2,9 +2,15 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { classify, loadModel, rasterize, type Guess, type Stroke } from '@/lib/doodle';
+import { Doodle, type Strokes } from './Doodle';
+
+// Doodles the empty pad suggests, one after another, drawn faintly like a tracing.
+const PROMPTS = ['birthday cake', 'coffee cup', 'skull', 'dumbbell', 'headphones', 'pizza', 'alarm clock', 'dog'];
 
 export type PadHandle = {
   clear: () => void;
+  /** Draw someone's doodle onto the pad, stroke by stroke, guessing as it goes. */
+  play: (strokes: Strokes) => void;
   /** A small PNG of the current doodle, for the history. */
   thumb: () => string;
 };
@@ -26,6 +32,16 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
   const lastGuess = useRef(0);
   const [ready, setReady] = useState(false);
   const [empty, setEmpty] = useState(true);
+  const [sheet, setSheet] = useState<'idle' | 'crumple' | 'fresh'>('idle');
+  const [prompt, setPrompt] = useState(0);
+  const playing = useRef(0); // id of the replay in progress; 0 when none
+
+  // Cycle the suggestion while the pad is empty.
+  useEffect(() => {
+    if (!empty || !ready) return;
+    const t = setInterval(() => setPrompt((i) => (i + 1) % PROMPTS.length), 3800);
+    return () => clearInterval(t);
+  }, [empty, ready]);
 
   useEffect(() => {
     loadModel().then(() => setReady(true));
@@ -53,6 +69,8 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
   };
 
   const down = (e: React.PointerEvent) => {
+    if (sheet === 'crumple') return;
+    playing.current = 0; // your pen wins over a replay
     canvas.current!.setPointerCapture(e.pointerId);
     drawing.current = true;
     const p = point(e);
@@ -89,7 +107,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
     if (ready) void guess();
   };
 
-  const clear = useCallback(() => {
+  const wipe = useCallback(() => {
     strokes.current = [];
     const c = canvas.current!;
     c.getContext('2d')!.clearRect(0, 0, c.width, c.height);
@@ -97,8 +115,52 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
     onClear();
   }, [onClear]);
 
+  // Crumple the sheet; the real wipe happens when the ball is gone (see onAnimationEnd).
+  const clear = useCallback(() => {
+    playing.current = 0;
+    if (!strokes.current.length) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) wipe();
+    else setSheet('crumple');
+  }, [wipe]);
+
+  const play = useCallback(
+    (doodle: Strokes) => {
+      const c = canvas.current!;
+      wipe();
+      setSheet('fresh');
+      const id = Date.now();
+      playing.current = id;
+      setEmpty(false);
+      // Fit the 0-255 drawing into the middle 70% of the pad.
+      const k = (Math.min(c.width, c.height) * 0.7) / 255;
+      const ox = (c.width - 255 * k) / 2, oy = (c.height - 255 * k) / 2;
+      const queue = doodle.map(([xs, ys]) => xs.map((x, i) => ({ x: ox + x * k, y: oy + ys[i] * k })));
+      let si = 0, pi = 0, last = 0;
+      const step = (t: number) => {
+        if (playing.current !== id) return;
+        if (t - last < 16) return void requestAnimationFrame(step);
+        last = t;
+        const g = pen();
+        const s = queue[si];
+        if (pi === 0) strokes.current.push([s[0]]);
+        const cur = strokes.current[strokes.current.length - 1];
+        const from = s[Math.max(0, pi - 1)], to = s[pi];
+        g.beginPath(); g.moveTo(from.x, from.y); g.lineTo(to.x + (pi ? 0 : 0.1), to.y); g.stroke();
+        if (pi) cur.push(to);
+        pi++;
+        if (pi >= s.length) { si++; pi = 0; if (ready) void guess(); }
+        else if (pi % 4 === 0 && ready) void guess();
+        if (si < queue.length) requestAnimationFrame(step);
+        else playing.current = 0;
+      };
+      requestAnimationFrame(step);
+    },
+    [wipe, guess, ready],
+  );
+
   useImperativeHandle(ref, () => ({
     clear,
+    play,
     thumb: () => {
       const t = document.createElement('canvas');
       t.width = t.height = 96;
@@ -108,7 +170,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
       g.drawImage(canvas.current!, 0, 0, 96, 96);
       return t.toDataURL('image/png');
     },
-  }), [clear]);
+  }), [clear, play]);
 
   // Match the canvas buffer to its on-screen size so lines are not stretched.
   useEffect(() => {
@@ -128,26 +190,48 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
 
   return (
     <div className="relative">
-      <canvas
-        ref={canvas}
-        aria-label="Drawing pad. Draw with your mouse, pen or finger."
-        className="graph block aspect-square w-full touch-none cursor-crosshair"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-      />
-      {empty && (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center px-6 text-center text-[19px] text-faint">
-          {ready ? 'draw a cake, a skull, a coffee cup…' : 'loading the model…'}
-        </p>
-      )}
+      <div
+        className={`relative overflow-hidden ${sheet === 'crumple' ? 'crumple' : sheet === 'fresh' ? 'fresh-sheet' : ''}`}
+        onAnimationEnd={(e) => {
+          if (e.target !== e.currentTarget) return;
+          if (sheet === 'crumple') { wipe(); setSheet('fresh'); }
+          else if (sheet === 'fresh') setSheet('idle');
+        }}
+      >
+        <canvas
+          ref={canvas}
+          aria-label="Drawing pad. Draw with your mouse, pen or finger."
+          className="graph pencil-cursor block aspect-square w-full touch-none"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+        />
+        {empty && (
+          <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-faint">
+            {ready ? (
+              <>
+                <Doodle key={prompt} label={PROMPTS[prompt]} draw pace={0.35} weight={1.1} className="size-[38%] text-line-strong" />
+                <p className="mt-3 text-[18px]">try a {PROMPTS[prompt]}</p>
+              </>
+            ) : (
+              <p className="text-[18px]">sharpening pencils…</p>
+            )}
+          </div>
+        )}
+      </div>
       <button
         onClick={clear}
         disabled={empty}
-        className="sketch-soft absolute right-3 top-3 bg-paper px-3 py-1 text-[14px] font-semibold text-ink transition-transform hover:-translate-y-px disabled:opacity-0"
+        aria-label="Clear the pad"
+        title="Crumple it up"
+        className="ink-btn ghost absolute right-4 top-4 z-10 h-9 px-3.5 text-[14px] disabled:pointer-events-none disabled:opacity-0"
       >
-        Clear
+        <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M6 9c-1 3 0 7 3 9 3 2 7 1 9-2 2-3 1-7-1-9-3-2-6-2-8-1" />
+          <path d="M9 11c2-1 4 0 5 2M8 15c2 0 3-1 4-3" />
+        </svg>
+        Crumple
       </button>
     </div>
   );
