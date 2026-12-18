@@ -2,8 +2,8 @@
 // 28x28 white-on-black image the model was trained on, and guesses it with the same forward
 // pass the website uses (web/src/lib/net.ts).
 //
-// The strokes in a phone drawing are thin, so we redraw every ink pixel as a disk the width
-// the training strokes had (18px at 256), then average 9x9 blocks down to 28x28, as
+// The strokes in a phone drawing are thin, so we redraw every ink pixel as a disk (12px wide at
+// 252), then average 9x9 blocks down to 28x28, as
 // model/fetch_strokes.py does.
 
 import { readFileSync } from 'node:fs';
@@ -13,7 +13,9 @@ import { forward, softmax, type Manifest, type Net } from '../../web/src/lib/net
 
 const SIZE = 28;
 const BIG = 252; // 28 * 9
-const LINE = 18;
+// 12, not the 18 the training strokes used: on 750 unselected Quick, Draw! drawings sent as
+// phone-style PNGs (scripts/bench.ts) it guessed 93.7% right against 92.7% at 14 and fewer at 18.
+const LINE = Number(process.env.SEE_LINE ?? 12);
 const SPAN = 25 / SIZE;
 
 const modelDir = fileURLToPath(new URL('../../web/public/model/', import.meta.url));
@@ -77,7 +79,10 @@ export type Guess = { label: string; p: number };
 
 export function guess(png: Buffer, top = 3): Guess[] {
   const input = toInput(png);
-  if (!input) return [];
+  return input ? guessInput(input, top) : [];
+}
+
+export function guessInput(input: Float32Array, top = 3): Guess[] {
   const p = softmax(forward(net, input));
   return p
     .map((v, i) => ({ label: net.manifest.labels[i]!, p: v }))

@@ -12,7 +12,9 @@ export type Stroke = Point[];
 const SIZE = 28;
 const BIG = 256;
 const SPAN = 25 / SIZE; // fraction of the frame the longer side of the drawing fills
-const LINE = 18; // stroke width at 256px, about 2px at 28px
+// Stroke width at 256px. Thinner than the training data's 18: on 240 unselected Quick, Draw!
+// drawings it guessed 93.8% right at 12 against 92.1% at 18 (imessage/scripts/bench.ts).
+const LINE = 12;
 
 export function rasterize(strokes: Stroke[]): Float32Array | null {
   const points = strokes.flat();

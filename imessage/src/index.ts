@@ -2,6 +2,7 @@
 // doodle with the same model as the website, then runs that doodle's action through the website's
 // /api/act route (Composio + Gemini). Risky doodles ask you to reply "yes" first.
 import { createHash } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { Spectrum, poll } from 'spectrum-ts';
 import { imessage } from '@spectrum-ts/imessage';
 import { ACTIONS, DONE } from '../../web/src/lib/actions.ts';
@@ -110,6 +111,7 @@ async function runWhen(space: { id: string; responding<T>(fn: () => T | Promise<
   return reply;
 }
 
+await mkdir('probes', { recursive: true });
 console.log(`doodlebot on iMessage. actions go to ${ACT_URL}`);
 
 for await (const [space, message] of app.messages) {
@@ -121,7 +123,10 @@ for await (const [space, message] of app.messages) {
   if (c.type === 'attachment' && c.mimeType.startsWith('image/')) {
     await message.read();
     const reply = await space.responding(async (): Promise<string | { text: string; poll?: string[] }> => {
-      const g = guess(await c.read());
+      const bytes = await c.read();
+      // Keep a local copy (probes/ is gitignored) to tune the model on real phone drawings.
+      await writeFile(`probes/${Date.now()}.png`, bytes).catch(() => {});
+      const g = guess(bytes);
       console.log(new Date().toISOString(), g.map((x) => `${x.label} ${Math.round(x.p * 100)}%`).join(', '));
       const top = g[0];
       if (!top) return "i couldn't find a drawing in that.";
