@@ -4,7 +4,7 @@
 import { createHash } from 'node:crypto';
 import { Spectrum } from 'spectrum-ts';
 import { imessage } from '@spectrum-ts/imessage';
-import { DONE } from '../../web/src/lib/actions.ts';
+import { ACTIONS, DONE } from '../../web/src/lib/actions.ts';
 import { guess } from './see.ts';
 
 // Same shape as ActResponse in web/src/app/api/act/route.ts.
@@ -51,15 +51,20 @@ async function chat(spaceId: string): Promise<string> {
   }
 }
 
+// Doodles that put something on the calendar wait for "when?" before they run, per conversation.
+const askWhen = new Map<string, { label: string; at: number }>();
+const WHEN_TTL = 10 * 60_000;
+const makesEvent = (label: string) => ACTIONS[label]?.tools?.includes('GOOGLECALENDAR_CREATE_EVENT') ?? false;
+
 // Risky actions waiting for a "yes", per conversation.
 const pending = new Map<string, { label: string; tool: string; args: Record<string, unknown> }>();
 
-async function act(userId: string, label: string, confirm?: { tool: string; args: Record<string, unknown> }): Promise<ActResponse> {
+async function act(userId: string, label: string, confirm?: { tool: string; args: Record<string, unknown> }, note?: string): Promise<ActResponse> {
   try {
     const res = await fetch(ACT_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ userId, label, timezone: TIMEZONE, confirm }),
+      body: JSON.stringify({ userId, label, timezone: TIMEZONE, confirm, note }),
     });
     return (await res.json()) as ActResponse;
   } catch {
@@ -98,6 +103,11 @@ for await (const [space, message] of app.messages) {
       if (top.p < SURE) return `hmm. a ${top.label}? or a ${g[1]?.label}? try again, a bit bigger.`;
       pending.delete(space.id);
       const head = `a ${top.label}! (${Math.round(top.p * 100)}% sure)`;
+      askWhen.delete(space.id);
+      if (makesEvent(top.label)) {
+        askWhen.set(space.id, { label: top.label, at: Date.now() });
+        return `${head}\ni can ${ACTIONS[top.label]!.says}.\n\nwhen? (like "friday at 3", "tomorrow morning for 2 hours", or "now")`;
+      }
       const out = say(await act(userId, top.label), space.id, top.label);
       lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${out.replace(/https?:\S+/g, '<link>')}`);
       return `${head}\n\n${out}`;
@@ -111,8 +121,23 @@ for await (const [space, message] of app.messages) {
     await message.read();
     remember(space.id, { role: 'user', content: c.text });
     const wait = pending.get(space.id);
+    const when = askWhen.get(space.id);
     let reply: string;
-    if (wait && /^\s*(y|yes|yep|yeah|do it|ok)\b/i.test(c.text)) {
+    if (when && Date.now() - when.at < WHEN_TTL && !wait) {
+      askWhen.delete(space.id);
+      if (/^\s*(nvm|never ?mind|cancel|no|nope|stop)\b/i.test(c.text)) {
+        reply = 'okay, never mind.';
+      } else {
+        const note = /^\s*(now|asap|right now|whenever|any ?time)\s*[.!]*\s*$/i.test(c.text) ? 'now' : c.text;
+        const r = await space.responding(() => act(userId, when.label, undefined, note));
+        if (r.kind === 'connect') {
+          // Keep the doodle; once they've connected, the time is all we need again.
+          askWhen.set(space.id, { label: when.label, at: Date.now() });
+          reply = `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen text me the time again.`;
+        } else reply = say(r, space.id, when.label);
+        lastDoodle.set(space.id, `a ${when.label}, for "${c.text}". result: ${reply.replace(/https?:\S+/g, '<link>')}`);
+      }
+    } else if (wait && /^\s*(y|yes|yep|yeah|do it|ok)\b/i.test(c.text)) {
       pending.delete(space.id);
       reply = say(await space.responding(() => act(userId, wait.label, { tool: wait.tool, args: wait.args })), space.id, wait.label);
       lastDoodle.set(space.id, `a ${wait.label}, confirmed. result: ${reply}`);
