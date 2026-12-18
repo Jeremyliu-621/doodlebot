@@ -23,7 +23,7 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
   const pad = useRef<PadHandle>(null);
   const [guesses, setGuesses] = useState<Guess[]>([]);
   const [ms, setMs] = useState(0);
-  const [note, setNote] = useState('');
+  const [when, setWhen] = useState<WhenValue>({ day: null, time: '' });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ActResponse | null>(null);
   const [stamp, setStamp] = useState<{ word: string; tone: 'ok' | 'no' } | null>(null);
@@ -39,7 +39,7 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
     setGuesses([]);
     setResult(null);
     setStamp(null);
-    setNote('');
+    setWhen({ day: null, time: '' });
   }, []);
 
   const top = guesses[0];
@@ -62,7 +62,7 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
         body: JSON.stringify({
           userId: userId(),
           label: top.label,
-          note: note || undefined,
+          note: whenNote(when) || undefined,
           timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           confirm,
         }),
@@ -98,41 +98,39 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
         </figcaption>
       </figure>
 
-      {/* The bot talks in the margin, straight on the page. */}
-      <section aria-live="polite" className="flex min-h-full flex-col md:pt-6">
-        <p className="text-[17px] text-muted">{!top ? 'Start drawing.' : sure ? 'That’s' : 'Maybe'}</p>
-        <p key={top?.label ?? 'none'} className="animate-pop mt-1 text-[clamp(2.2rem,4vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
-          {top ? <>a {top.label}{sure ? '.' : '?'}</> : <span className="text-line-strong">a …</span>}
+      {/* The bot talks in the margin: what it sees, when, and how sure it is, split by pencil lines. */}
+      <section aria-live="polite" className="flex min-h-full flex-col md:pt-4">
+        <p key={top?.label ?? 'none'} className="animate-pop text-[clamp(2.2rem,4vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
+          {top ? <>a {top.label}{sure ? '.' : '?'}</> : <span className="text-line-strong">start drawing</span>}
         </p>
         <p className="mt-3 min-h-[1.6em] text-[19px] text-ink-soft">
           {!top ? 'I’ll guess while you draw.' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
         </p>
 
         {sure && action?.tool && !result && (
-          <form
-            className="animate-pop mt-8"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act();
-            }}
-          >
-            <label htmlFor="note" className="text-[15px] text-muted">
-              When? <span className="text-faint">optional</span>
-            </label>
-            <div className="mt-1 flex items-end gap-4">
-              <input
-                id="note"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder="friday at 3, for 2 hours"
-                autoComplete="off"
-                className="min-w-0 flex-1 border-b-[1.5px] border-ink bg-transparent px-0.5 pb-1.5 pt-1 text-[18px] text-ink outline-none placeholder:text-faint focus:border-b-2"
-              />
-              <button type="submit" disabled={busy} className="ink-btn h-11 shrink-0 px-6 text-[16px]">
-                {busy ? <Scribble /> : 'Do it'}
-              </button>
-            </div>
-          </form>
+          <>
+            <PencilRule />
+            <form
+              className="animate-pop"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act();
+              }}
+            >
+              <div className="flex items-end gap-5">
+                <div className="min-w-0 flex-1">
+                  {action.tool === 'GOOGLECALENDAR_CREATE_EVENT' ? (
+                    <When value={when} onChange={setWhen} />
+                  ) : (
+                    <p className="pb-2 text-[16px] text-muted">{action.ask ? 'I’ll check with you before changing anything.' : 'Read-only. Nothing changes.'}</p>
+                  )}
+                </div>
+                <button type="submit" disabled={busy} aria-label="Do it" title="Do it" className="ink-btn size-14 shrink-0 rounded-full">
+                  {busy ? <Scribble /> : <Arrow />}
+                </button>
+              </div>
+            </form>
+          </>
         )}
 
         {result && (
@@ -154,9 +152,96 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
           </p>
         )}
 
-        <Guesses guesses={guesses} />
+        <div className="mt-auto">
+          <PencilRule />
+          <Guesses guesses={guesses} />
+        </div>
       </section>
     </div>
+  );
+}
+
+type WhenValue = { day: number | null; time: string };
+
+// The next seven days as words, then a time. Both optional: no pick means "use the default".
+function days() {
+  const out: { label: string; date: Date }[] = [];
+  const now = new Date();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const label = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${d.getDate()}`;
+    out.push({ label, date: d });
+  }
+  return out;
+}
+
+function whenNote(w: WhenValue): string {
+  const day = w.day === null ? null : days()[w.day].date;
+  const date = day?.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  if (date && w.time) return `${date} at ${w.time}`;
+  if (date) return date;
+  if (w.time) return `today at ${w.time}`;
+  return '';
+}
+
+function When({ value, onChange }: { value: WhenValue; onChange: (v: WhenValue) => void }) {
+  const list = days();
+  return (
+    <fieldset className="min-w-0">
+      <legend className="text-[15px] text-muted">
+        When? <span className="text-faint">optional</span>
+      </legend>
+      <div className="no-scrollbar -mx-1 mt-2 flex gap-1.5 overflow-x-auto px-1 py-1 pr-8 [mask-image:linear-gradient(to_right,#000_85%,transparent)]">
+        {list.map((d, i) => {
+          const on = value.day === i;
+          return (
+            <button
+              key={d.label}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange({ ...value, day: on ? null : i })}
+              className={`day-chip shrink-0 ${on ? 'on' : ''}`}
+            >
+              {d.label}
+            </button>
+          );
+        })}
+      </div>
+      <label className="mt-3 flex items-baseline gap-3 text-[15px] text-muted">
+        at
+        <input
+          type="time"
+          step={900}
+          value={value.time}
+          onChange={(e) => onChange({ ...value, time: e.target.value })}
+          className="w-[8.5rem] border-b-[1.5px] border-ink bg-transparent px-0.5 pb-1 text-[18px] text-ink outline-none focus:border-b-2"
+        />
+        {value.time && (
+          <button type="button" onClick={() => onChange({ ...value, time: '' })} className="link-btn text-[14px]">
+            any time
+          </button>
+        )}
+      </label>
+    </fieldset>
+  );
+}
+
+// A pencil line drawn across the margin. Slightly uneven, like it was ruled by hand without a ruler.
+function PencilRule() {
+  return (
+    <svg aria-hidden viewBox="0 0 400 8" preserveAspectRatio="none" className="my-7 block h-2 w-full text-line-strong">
+      <path d="M2 4.5C60 3.2 120 5.4 190 4.1S330 3 398 4.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+// A hand-drawn arrow: one shaft, one hook.
+function Arrow() {
+  return (
+    <svg aria-hidden viewBox="0 0 28 28" className="size-7" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.5 14.5C10 13.6 16 14.2 22.5 13.8" />
+      <path d="M16.5 7.5c2.4 2.3 4.4 4.3 6.2 6.4-2 2-4 4.1-6 6.4" />
+    </svg>
   );
 }
 
@@ -217,7 +302,7 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
 // The model's top three guesses, live: a thin ink line per guess.
 function Guesses({ guesses }: { guesses: Guess[] }) {
   return (
-    <div className="mt-auto pt-12">
+    <div>
       <p className="mb-3 text-[14px] text-muted">What the model sees</p>
       <ol className="space-y-2.5">
         {[0, 1, 2].map((i) => {

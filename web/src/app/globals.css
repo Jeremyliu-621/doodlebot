@@ -229,3 +229,16 @@ body {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Day picker: plain outlined words; the picked one is filled with ink. */
+.day-chip {
+  height: 2.25rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-line-strong);
+  color: var(--color-ink-soft);
+  font-size: 15px;
+  transition: border-color 120ms, background-color 120ms, color 120ms;
+}
+.day-chip:hover { border-color: var(--color-ink); color: var(--color-ink); }
+.day-chip.on { background: var(--color-ink); border-color: var(--color-ink); color: var(--color-bg); }
