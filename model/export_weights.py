@@ -3,6 +3,7 @@
 Folds each batch norm into the conv before it, then writes:
   ../web/public/model/doodle.bin   all weights, float32 little-endian
   ../web/public/model/doodle.json  layer shapes and offsets, plus labels
+  ../web/src/lib/model-card.json   accuracy and size, for the site
   testvectors.json                 a few validation images and PyTorch's logits for them,
                                    so the TypeScript version can be checked against PyTorch
 """
@@ -64,6 +65,21 @@ def main():
         "labels": yv[idx].tolist(),
         "logits": [[round(v, 5) for v in row] for row in logits.tolist()],
     }) + "\n")
+    # Numbers for the site (web/src/lib/model-card.json). guess_ms is filled in by web/scripts/check-net.ts.
+    metrics = json.loads((HERE / "metrics.json").read_text())
+    card_path = HERE.parent / "web" / "src" / "lib" / "model-card.json"
+    old = json.loads(card_path.read_text()) if card_path.exists() else {}
+    card = {
+        "val_accuracy": metrics["val_accuracy"],
+        "classes": len(classes),
+        "train_per_class": int(len(xv) and (20000 - len(xv) // len(classes))),
+        "weights": offset,
+        "megabytes": round(offset * 4 / 1e6, 1),
+        "guess_ms": old.get("guess_ms"),
+        "per_class": metrics["per_class"],
+        "top_confusions": metrics["top_confusions"],
+    }
+    card_path.write_text(json.dumps(card, indent=2) + "\n")
     print(f"{offset} weights ({offset * 4 / 1e6:.2f} MB), {len(layers)} layers, {len(idx)} test vectors")
 
 

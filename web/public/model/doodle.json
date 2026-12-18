@@ -1,0 +1,71 @@
+{
+ "input": [
+  1,
+  28,
+  28
+ ],
+ "layers": [
+  {
+   "type": "conv",
+   "cin": 1,
+   "cout": 32,
+   "offset": 0
+  },
+  {
+   "type": "conv",
+   "cin": 32,
+   "cout": 64,
+   "offset": 320
+  },
+  {
+   "type": "conv",
+   "cin": 64,
+   "cout": 128,
+   "offset": 18816
+  },
+  {
+   "type": "dense",
+   "nin": 1152,
+   "nout": 256,
+   "offset": 92672
+  },
+  {
+   "type": "dense",
+   "nin": 256,
+   "nout": 30,
+   "offset": 387840
+  }
+ ],
+ "labels": [
+  "birthday cake",
+  "envelope",
+  "skull",
+  "bed",
+  "coffee cup",
+  "star",
+  "headphones",
+  "umbrella",
+  "airplane",
+  "alarm clock",
+  "pizza",
+  "dumbbell",
+  "book",
+  "light bulb",
+  "telephone",
+  "calendar",
+  "pencil",
+  "house",
+  "car",
+  "lightning",
+  "moon",
+  "sun",
+  "hourglass",
+  "map",
+  "mailbox",
+  "wine glass",
+  "smiley face",
+  "dog",
+  "potato",
+  "cloud"
+ ]
+}
