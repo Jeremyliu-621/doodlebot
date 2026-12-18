@@ -20,8 +20,8 @@ const MARKS = {
 export function OutcomeText({ outcome }: { outcome: Outcome }) {
   const o = OUTCOME[outcome];
   return (
-    <span className={`inline-flex items-center gap-1 ${o.className}`}>
-      <svg aria-hidden viewBox="0 0 17 17" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <span className={`inline-flex items-start gap-1 ${o.className}`}>
+      <svg aria-hidden viewBox="0 0 17 17" className="mt-[0.2em] size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d={MARKS[o.mark]} />
       </svg>
       {o.label}

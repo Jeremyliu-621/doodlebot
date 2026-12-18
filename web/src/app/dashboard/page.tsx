@@ -15,7 +15,7 @@ export default function Overview() {
 
   return (
     <>
-      <PageTitle title="Your scrapbook" />
+      <PageTitle title="Your doodles" />
 
       <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         <Note seed="drawn" label="Doodles drawn" value={history.length.toString()} />
