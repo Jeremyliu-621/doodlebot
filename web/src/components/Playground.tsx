@@ -13,7 +13,7 @@ export function Playground() {
 
   return (
     <>
-      <div id="draw" tabIndex={-1} className="mx-auto mt-8 max-w-[980px] scroll-mt-24 outline-none">
+      <div id="draw" tabIndex={-1} className="mx-auto mt-14 max-w-[980px] scroll-mt-24 outline-none">
         <Studio ref={studio} />
       </div>
 
