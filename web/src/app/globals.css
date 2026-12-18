@@ -226,3 +226,6 @@ body {
 /* A quiet text button: underlined, like a word you'd tap in a note. */
 .link-btn { color: var(--color-ink-soft); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
 .link-btn:hover { color: var(--color-ink); }
+
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

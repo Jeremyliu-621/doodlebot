@@ -14,7 +14,7 @@ export function DashNav() {
   const path = usePathname();
   return (
     <nav aria-label="Dashboard" className="border-b border-line px-5 py-3 md:w-52 md:shrink-0 md:border-b-0 md:border-r md:py-8">
-      <ul className="flex gap-1 overflow-x-auto md:flex-col">
+      <ul className="no-scrollbar flex gap-1 overflow-x-auto md:flex-col">
         {ITEMS.map(({ href, label }) => {
           const active = path === href;
           return (

@@ -25,7 +25,7 @@ export default function Overview() {
           {favorite ? (
             <span className="flex items-center gap-2">
               <Doodle label={favorite[0]} className="size-9 shrink-0" weight={1.4} />
-              <span className="truncate text-[22px]">{favorite[0]}</span>
+              <span className="text-[19px] leading-tight sm:text-[22px]">{favorite[0]}</span>
             </span>
           ) : (
             '–'

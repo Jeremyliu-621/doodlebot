@@ -70,7 +70,7 @@ export function Note({ label, value, seed, children }: { label: string; value?: 
   return (
     <div className="sheet px-5 pb-4 pt-5" style={{ rotate: tilt(seed, 1.2) }}>
       <dt className="text-[15px] text-ink-soft">{label}</dt>
-      <dd className="mt-1 truncate text-[30px] font-extrabold leading-tight text-ink">{value ?? children}</dd>
+      <dd className="mt-1 break-words text-[24px] font-extrabold leading-tight text-ink sm:text-[30px]">{value ?? children}</dd>
     </div>
   );
 }
