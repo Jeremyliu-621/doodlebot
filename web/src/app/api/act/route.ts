@@ -1,12 +1,13 @@
 // Runs the action for a doodle.
 //
 // 1. If the toolkit is not connected for this user, return a Composio connect link.
-// 2. Otherwise let Claude fill in the tool's arguments (and look things up first, if the
+// 2. Otherwise let the model (Gemini or Claude) fill in the tool's arguments (and look things up first, if the
 //    action needs to find "your next meeting"), then run the tool through Composio.
 // 3. Actions marked `ask` stop before the tool runs and return what they would do. The
 //    page shows it, and a second request with `confirm` runs exactly those arguments.
 
 import { anthropic } from '@ai-sdk/anthropic';
+import { google } from '@ai-sdk/google';
 import { Composio } from '@composio/core';
 import { VercelProvider } from '@composio/vercel';
 import { generateText, stepCountIs, type ToolSet } from 'ai';
@@ -16,7 +17,13 @@ import { ACTIONS } from '@/lib/actions';
 // Created on first request, so builds and previews without keys still work.
 let client: Composio<VercelProvider> | undefined;
 const getComposio = () => (client ??= new Composio({ provider: new VercelProvider() }));
-const MODEL = anthropic(process.env.DOODLEBOT_MODEL ?? 'claude-sonnet-5-5');
+// Uses Gemini if GOOGLE_GENERATIVE_AI_API_KEY is set (free tier works), else Claude.
+// DOODLEBOT_MODEL overrides the model id.
+function pickModel() {
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(process.env.DOODLEBOT_MODEL ?? 'gemini-flash-latest');
+  if (process.env.ANTHROPIC_API_KEY) return anthropic(process.env.DOODLEBOT_MODEL ?? 'claude-sonnet-5-5');
+  return null;
+}
 
 const Body = z.object({
   userId: z.string().min(8).max(64),
@@ -42,7 +49,8 @@ export async function POST(req: Request) {
   if (!action) return reply({ kind: 'error', text: `no action for ${label}` }, 400);
   if (!action.toolkit || !action.tool) return reply({ kind: 'said', text: `i'll ${action.says}.` });
 
-  if (!process.env.COMPOSIO_API_KEY || !process.env.ANTHROPIC_API_KEY) {
+  const model = pickModel();
+  if (!process.env.COMPOSIO_API_KEY || !model) {
     return reply({ kind: 'error', text: 'this doodlebot has no keys yet. see .env.example' }, 503);
   }
   const composio = getComposio();
@@ -85,7 +93,7 @@ export async function POST(req: Request) {
 
     const now = new Date().toLocaleString('en-US', { timeZone: timezone, dateStyle: 'full', timeStyle: 'short' });
     const result = await generateText({
-      model: MODEL,
+      model,
       tools,
       stopWhen: stepCountIs(5),
       system: [

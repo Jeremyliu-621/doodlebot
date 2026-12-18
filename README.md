@@ -20,7 +20,7 @@ doodlebot  added "mom's birthday 🎂" to friday. don't forget a card.
    guesses as you draw. It runs in about 100 lines of plain TypeScript with no ML library.
    The whole model is a 1.6 MB download.
 3. **Composio does the thing.** Each doodle maps to one action in your real apps (Google
-   Calendar, Gmail, GitHub) through [Composio](https://composio.dev). Claude fills in the
+   Calendar, Gmail, GitHub) through [Composio](https://composio.dev). Gemini or Claude fills in the
    details: what time, which meeting, what title.
 4. **Risky doodles ask first.** Anything that deletes, sends or invites shows you exactly what
    it will do and waits for a yes.
@@ -58,7 +58,7 @@ python -m venv .venv
 
 # 2. the app
 cd ../web
-cp ../.env.example .env.local   # add your Composio and Anthropic keys
+cp ../.env.example .env.local   # add your Composio key and a Gemini or Anthropic key
 npm install
 npm run dev
 ```
