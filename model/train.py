@@ -1,10 +1,10 @@
-"""Train the doodle classifier on Quick, Draw! bitmaps and export it to ONNX.
+"""Train the doodle classifier on Quick, Draw! bitmaps.
 
 Usage: python train.py [epochs]
 
 Reads data/<class>.npy (28x28 uint8 bitmaps, white strokes on black) for each
-line of classes.txt. Writes checkpoints/doodle.pt, ../web/public/model/doodle.onnx,
-../web/public/model/labels.json and metrics.json.
+line of classes.txt. Writes checkpoints/doodle.pt and metrics.json. Then run
+export_weights.py to ship the model to the web app.
 """
 import json
 import sys
@@ -17,7 +17,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 HERE = Path(__file__).parent
-WEB_MODEL = HERE.parent / "web" / "public" / "model"
 EPOCHS = int(sys.argv[1]) if len(sys.argv) > 1 else 8
 VAL_PER_CLASS = 2000
 BATCH = 256
@@ -140,19 +139,6 @@ def main():
     (HERE / "checkpoints").mkdir(exist_ok=True)
     torch.save(model.state_dict(), HERE / "checkpoints" / "doodle.pt")
 
-    WEB_MODEL.mkdir(parents=True, exist_ok=True)
-    model.eval()
-    torch.onnx.export(
-        model,
-        torch.zeros(1, 1, 28, 28),
-        WEB_MODEL / "doodle.onnx",
-        input_names=["image"],
-        output_names=["logits"],
-        dynamic_axes={"image": {0: "batch"}, "logits": {0: "batch"}},
-        opset_version=17,
-        dynamo=False,
-    )
-    (WEB_MODEL / "labels.json").write_text(json.dumps(classes, indent=2) + "\n")
     metrics = {"val_accuracy": round(acc, 4), "epochs": EPOCHS, "per_class": per_class, "top_confusions": worst}
     (HERE / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps({"val_accuracy": metrics["val_accuracy"], "top_confusions": worst}, indent=2))
