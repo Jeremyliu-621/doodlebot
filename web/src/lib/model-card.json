@@ -4,7 +4,7 @@
   "train_per_class": 18000,
   "weights": 395550,
   "megabytes": 1.6,
-  "guess_ms": null,
+  "guess_ms": 8.1,
   "per_class": {
     "birthday cake": 0.954,
     "envelope": 0.9575,

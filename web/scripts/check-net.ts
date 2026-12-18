@@ -1,6 +1,6 @@
-// Checks the TypeScript forward pass against PyTorch, and times it.
+// Checks the TypeScript forward pass against PyTorch, times it, and writes the time to the model card.
 // Run after `python export_weights.py`:  node scripts/check-net.ts
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { forward, type Manifest } from '../src/lib/net.ts';
 
 const manifest: Manifest = JSON.parse(readFileSync('public/model/doodle.json', 'utf8'));
@@ -30,3 +30,9 @@ console.log(`max |logit diff| vs PyTorch: ${worst.toExponential(2)}`);
 console.log(`same top guess: ${agree}/${tv.images.length}`);
 console.log(`${ms.toFixed(2)} ms per guess`);
 if (worst > 1e-3 || agree !== tv.images.length) process.exit(1);
+
+// Record the speed on the site's model card.
+const cardPath = 'src/lib/model-card.json';
+const card = JSON.parse(readFileSync(cardPath, 'utf8'));
+card.guess_ms = Math.round(ms * 10) / 10;
+writeFileSync(cardPath, JSON.stringify(card, null, 2) + '\n');
