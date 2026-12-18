@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@spectrum-ts/imessage": "^12.18.0",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
     "spectrum-ts": "^12.18.0"
   },
   "devDependencies": {
