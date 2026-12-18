@@ -19,25 +19,33 @@ function convBlock(x: Float32Array, c: number, h: number, w: number, layer: Extr
   const { cout } = layer;
   const k = layer.offset;
   const b = k + cout * c * 9;
+  // Copy the input into a zero border once, so the inner loop needs no bounds checks.
+  const pw2 = w + 2, ph2 = h + 2;
+  const pad = new Float32Array(c * ph2 * pw2);
+  for (let i = 0; i < c; i++) {
+    for (let y = 0; y < h; y++) pad.set(x.subarray(i * h * w + y * w, i * h * w + y * w + w), i * ph2 * pw2 + (y + 1) * pw2 + 1);
+  }
+  // Only rows and columns that the 2x2 pool reads (it drops an odd last one).
+  const hh = h & ~1, ww = w & ~1;
   const conv = new Float32Array(cout * h * w);
   for (let o = 0; o < cout; o++) {
     const out = o * h * w;
-    conv.fill(W[b + o], out, out + h * w);
+    const bias = W[b + o];
+    for (let y = 0; y < hh; y++) for (let xx = 0; xx < ww; xx++) conv[out + y * w + xx] = bias;
     for (let i = 0; i < c; i++) {
-      const inp = i * h * w;
       const kw = k + (o * c + i) * 9;
-      for (let ky = 0; ky < 3; ky++) {
-        for (let kx = 0; kx < 3; kx++) {
-          const wt = W[kw + ky * 3 + kx];
-          if (wt === 0) continue;
-          const dy = ky - 1, dx = kx - 1;
-          const y0 = Math.max(0, -dy), y1 = Math.min(h, h - dy);
-          const x0 = Math.max(0, -dx), x1 = Math.min(w, w - dx);
-          for (let y = y0; y < y1; y++) {
-            const row = out + y * w;
-            const src = inp + (y + dy) * w + dx;
-            for (let xx = x0; xx < x1; xx++) conv[row + xx] += wt * x[src + xx];
-          }
+      const w0 = W[kw], w1 = W[kw + 1], w2 = W[kw + 2];
+      const w3 = W[kw + 3], w4 = W[kw + 4], w5 = W[kw + 5];
+      const w6 = W[kw + 6], w7 = W[kw + 7], w8 = W[kw + 8];
+      const base = i * ph2 * pw2;
+      for (let y = 0; y < hh; y++) {
+        const r0 = base + y * pw2, r1 = r0 + pw2, r2 = r1 + pw2;
+        const row = out + y * w;
+        for (let xx = 0; xx < ww; xx++) {
+          conv[row + xx] +=
+            w0 * pad[r0 + xx] + w1 * pad[r0 + xx + 1] + w2 * pad[r0 + xx + 2] +
+            w3 * pad[r1 + xx] + w4 * pad[r1 + xx + 1] + w5 * pad[r1 + xx + 2] +
+            w6 * pad[r2 + xx] + w7 * pad[r2 + xx + 1] + w8 * pad[r2 + xx + 2];
         }
       }
     }
