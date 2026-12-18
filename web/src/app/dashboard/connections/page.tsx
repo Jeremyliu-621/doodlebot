@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { Doodle } from '@/components/Doodle';
 import { PageTitle } from '@/components/dash';
 import { ACTIONS } from '@/lib/actions';
 import { userId } from '@/lib/history';
@@ -60,39 +61,42 @@ export default function Connections() {
     <>
       <PageTitle title="Connected apps" />
       <p className="-mt-4 mb-8 max-w-xl text-muted">
-        Doodles act in these apps through Composio. Connect one and every doodle that uses it starts working.
+        Doodles reach your calendar through Composio. Connect it once and every doodle works.
       </p>
 
-      {state.status === 'loading' && <p className="text-muted">Checking your apps…</p>}
+      {state.status === 'loading' && <p className="text-[17px] text-muted">Checking your apps…</p>}
       {state.status === 'error' && <p className="text-err">{state.message}</p>}
       {state.status === 'ok' && (
-        <ul className="divide-y divide-line border-y border-line">
+        <ul className="space-y-8">
           {state.apps.map((app) => {
             const doodles = Object.entries(ACTIONS).filter(([, a]) => a.toolkit === app.toolkit);
             return (
-              <li key={app.toolkit} className="flex flex-wrap items-center gap-4 py-5">
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 font-semibold">
-                    <span
-                      className={`inline-block size-2 rounded-full ${app.connected ? 'bg-ok' : 'border border-muted'}`}
-                      aria-hidden
-                    />
-                    {app.name}
-                    <span className="font-normal text-muted">{app.connected ? 'Connected' : 'Not connected'}</span>
-                  </p>
-                  <p className="mt-1 text-[15px] text-muted">
-                    Used by {doodles.length} doodles: {doodles.map(([l]) => l).join(', ')}
-                  </p>
+              <li key={app.toolkit} className="sheet max-w-3xl p-6 sm:p-8">
+                <div className="flex flex-wrap items-center gap-5">
+                  <Doodle label="calendar" className="size-14 shrink-0 text-ink" weight={1.2} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[22px] font-extrabold text-ink">{app.name}</p>
+                    <p className={`mt-0.5 flex items-center gap-1.5 text-[16px] ${app.connected ? 'text-ok' : 'text-muted'}`}>
+                      <svg aria-hidden viewBox="0 0 17 17" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d={app.connected ? 'M3 9.5l3.5 3.5L14 4' : 'M4 9c3-1 6 1 9 0'} />
+                      </svg>
+                      {app.connected ? 'Connected. Doodles can add to it.' : 'Not connected yet.'}
+                    </p>
+                  </div>
+                  {!app.connected && (
+                    <button onClick={() => connect(app.toolkit)} disabled={opening === app.toolkit} className="ink-btn h-11 px-6 text-[16px]">
+                      {opening === app.toolkit ? 'Opening…' : `Connect ${app.name}`}
+                    </button>
+                  )}
                 </div>
-                {!app.connected && (
-                  <button
-                    onClick={() => connect(app.toolkit)}
-                    disabled={opening === app.toolkit}
-                    className="sketch-soft bg-ink px-4 py-2 font-bold text-bg transition-transform hover:-translate-y-px disabled:opacity-60"
-                  >
-                    {opening === app.toolkit ? 'Opening…' : `Connect ${app.name}`}
-                  </button>
-                )}
+                <p className="mt-6 text-[15px] text-muted">The {doodles.length} doodles that use it</p>
+                <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-2">
+                  {doodles.map(([label]) => (
+                    <li key={label} title={label}>
+                      <Doodle label={label} className="size-9 text-ink-soft" weight={1.4} title={label} />
+                    </li>
+                  ))}
+                </ul>
               </li>
             );
           })}
