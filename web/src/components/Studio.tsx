@@ -105,7 +105,8 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
         {!top && (
           <>
             <PencilRule />
-            <ul className="animate-pop grid grid-cols-2 gap-x-6 gap-y-4">
+            <p className="mb-3 text-[14px] text-muted">Try one</p>
+            <ul className="animate-pop grid grid-cols-2 gap-x-6 gap-y-5">
               {TRY.map((label) => (
                 <li key={label}>
                   <button
@@ -113,10 +114,10 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
                     onClick={() => pad.current?.play(DOODLES[label])}
                     className="flex w-full items-start gap-3 rounded-md text-left"
                   >
-                    <Doodle label={label} className="redraw-on-hover size-10 shrink-0 text-ink" weight={1.3} />
+                    <Doodle label={label} className="redraw-on-hover size-11 shrink-0 text-ink" weight={1.3} />
                     <span className="min-w-0 leading-snug">
-                      <span className="block text-[17px] text-ink">{label}</span>
-                      <span className="block text-[15px] text-muted">{ACTIONS[label].says}</span>
+                      <span className="block text-[18px] font-bold text-ink">{label}</span>
+                      <span className="mt-0.5 block text-[14px] text-muted">{ACTIONS[label].says}</span>
                     </span>
                   </button>
                 </li>
@@ -247,7 +248,7 @@ function When({ value, onChange }: { value: WhenValue; onChange: (v: WhenValue) 
 // A pencil line drawn across the margin. Slightly uneven, like it was ruled by hand without a ruler.
 function PencilRule() {
   return (
-    <svg aria-hidden viewBox="0 0 400 8" preserveAspectRatio="none" className="my-7 block h-2 w-full text-line-strong">
+    <svg aria-hidden viewBox="0 0 400 8" preserveAspectRatio="none" className="my-7 block h-2 w-full text-line">
       <path d="M2 4.5C60 3.2 120 5.4 190 4.1S330 3 398 4.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -320,7 +321,7 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
 // The model's top three guesses, live: a thin ink line per guess.
 function Guesses({ guesses }: { guesses: Guess[] }) {
   return (
-    <div>
+    <div className={`transition-opacity duration-300 ${guesses.length ? '' : 'opacity-40'}`}>
       <p className="mb-3 text-[14px] text-muted">What the model sees</p>
       <ol className="space-y-2.5">
         {[0, 1, 2].map((i) => {
@@ -328,7 +329,7 @@ function Guesses({ guesses }: { guesses: Guess[] }) {
           return (
             <li key={i} className="text-[15px]">
               <div className="flex items-baseline justify-between">
-                <span className={g ? (i === 0 ? 'text-ink' : 'text-muted') : 'text-line-strong'}>{g?.label ?? '…'}</span>
+                <span className={g ? (i === 0 ? 'text-ink' : 'text-muted') : 'text-line-strong'}>{g?.label ?? '\u00a0'}</span>
                 <span className="font-mono text-[12.5px] text-muted">{g ? `${Math.round(g.p * 100)}%` : ''}</span>
               </div>
               <span className="mt-1 block h-[2px] bg-line">
