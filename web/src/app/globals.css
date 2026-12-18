@@ -1,28 +1,62 @@
 @import "tailwindcss";
 
+/* Graph paper. The grid is the surface you draw on, so it shows up wherever drawing or
+   measuring happens (the pad, the model card), and the rest of the page stays plain. */
+
 @theme inline {
-  --font-hand: var(--font-hand);
-  --color-paper: #fffdf6;
-  --color-ink: #1f1d1a;
-  --color-line: #d9e6f5;
-  --color-margin: #f4a6a6;
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, sans-serif;
+  --font-hand: var(--font-handwriting), "Comic Sans MS", cursive;
+
+  --color-paper: #f4f6f1;
+  --color-sheet: #fbfcf9;
+  --color-grid: #d3e0d0;
+  --color-ink: #172033;
+  --color-pencil: #6a7180;
+  --color-marker: #ffe45c;
+  --color-redpen: #d9443a;
+  --color-ok: #2f7d4f;
+}
+
+html {
+  color-scheme: light;
 }
 
 body {
   background: var(--color-paper);
   color: var(--color-ink);
-  font-family: var(--font-hand), system-ui, sans-serif;
+  font-family: var(--font-sans);
 }
 
-/* notebook paper */
-.paper {
-  background-color: var(--color-paper);
-  background-image: linear-gradient(var(--color-line) 1px, transparent 1px);
-  background-size: 100% 32px;
+.graph {
+  background-color: var(--color-sheet);
+  background-image:
+    linear-gradient(var(--color-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--color-grid) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: -1px -1px;
 }
 
-@keyframes wobble {
-  0%, 100% { transform: rotate(-2deg); }
-  50% { transform: rotate(2deg); }
+/* A highlighter stroke behind text: slightly uneven, like a real marker. */
+.marker {
+  background: linear-gradient(100deg, transparent 0 2%, var(--color-marker) 3% 96%, transparent 98%);
+  background-size: 100% 70%;
+  background-position: 0 80%;
+  background-repeat: no-repeat;
+  padding: 0 0.15em;
 }
-.wobble { animation: wobble 0.6s ease-in-out infinite; }
+
+:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+@keyframes scribble-in {
+  from { clip-path: inset(0 100% 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+/* The bot's replies write themselves in, left to right. The one animated moment. */
+.write-in { animation: scribble-in 0.5s steps(14, end) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .write-in { animation: none; }
+}

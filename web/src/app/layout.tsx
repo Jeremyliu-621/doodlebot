@@ -1,8 +1,10 @@
 import type { Metadata } from 'next';
-import { Patrick_Hand } from 'next/font/google';
+import { Gaegu, Schibsted_Grotesk } from 'next/font/google';
+import { SiteNav } from '@/components/SiteNav';
 import './globals.css';
 
-const hand = Patrick_Hand({ weight: '400', subsets: ['latin'], variable: '--font-hand' });
+const ui = Schibsted_Grotesk({ subsets: ['latin'], variable: '--font-ui' });
+const hand = Gaegu({ weight: ['400', '700'], subsets: ['latin'], variable: '--font-handwriting' });
 
 export const metadata: Metadata = {
   title: 'doodlebot',
@@ -11,8 +13,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${hand.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" suppressHydrationWarning className={`${ui.variable} ${hand.variable} h-full antialiased`}>
+      <body className="flex min-h-full flex-col">
+        <SiteNav />
+        {children}
+      </body>
     </html>
   );
 }
