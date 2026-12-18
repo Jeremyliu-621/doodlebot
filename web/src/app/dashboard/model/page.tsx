@@ -1,5 +1,5 @@
 import { PageTitle } from '@/components/dash';
-import { ACTIONS } from '@/lib/actions';
+import { Doodle } from '@/components/Doodle';
 import { card } from '@/lib/modelCard';
 
 // What the network looks like, layer by layer, with the shape of the data after each step.
@@ -56,7 +56,7 @@ export default function ModelPage() {
             <ul className="mt-4 space-y-1">
               {perClass.map(([label, acc]) => (
                 <li key={label} className="grid grid-cols-[9rem_1fr_3.5rem] items-center gap-3 text-[15px]">
-                  <span className="truncate">{ACTIONS[label]?.emoji} {label}</span>
+                  <span className="flex min-w-0 items-center gap-2"><Doodle label={label} className="size-6 shrink-0" weight={1.5} /><span className="truncate">{label}</span></span>
                   <span className="h-2.5 bg-paper-2">
                     <span className={`block h-full ${acc < 0.85 ? 'bg-err' : 'bg-ink'}`} style={{ width: `${acc * 100}%` }} />
                   </span>

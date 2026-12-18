@@ -1,19 +1,32 @@
-// Small pieces shared by the dashboard pages.
+// Small pieces shared by the dashboard pages: polaroids, sticky notes, outcome marks.
 
 import type { Entry, Outcome } from '@/lib/history';
 
-const OUTCOME: Record<Outcome, { label: string; className: string }> = {
-  done: { label: 'Done', className: 'text-ok' },
-  confirmed: { label: 'Done after you said yes', className: 'text-ok' },
-  declined: { label: 'You said no', className: 'text-muted' },
-  'needs-connect': { label: 'Needed an app connected', className: 'text-muted' },
-  error: { label: 'Failed', className: 'text-err' },
-  nothing: { label: 'Nothing to do', className: 'text-muted' },
+const OUTCOME: Record<Outcome, { label: string; className: string; mark: 'check' | 'cross' | 'dash' }> = {
+  done: { label: 'Done', className: 'text-ok', mark: 'check' },
+  confirmed: { label: 'Done after you said yes', className: 'text-ok', mark: 'check' },
+  declined: { label: 'You said no', className: 'text-muted', mark: 'dash' },
+  'needs-connect': { label: 'Needed your calendar', className: 'text-muted', mark: 'dash' },
+  error: { label: 'Failed', className: 'text-err', mark: 'cross' },
+  nothing: { label: 'Nothing to do', className: 'text-muted', mark: 'dash' },
+};
+
+const MARKS = {
+  check: 'M3 9.5l3.5 3.5L14 4',
+  cross: 'M4 4l9 9M13 4l-9 9',
+  dash: 'M4 9c3-1 6 1 9 0',
 };
 
 export function OutcomeText({ outcome }: { outcome: Outcome }) {
   const o = OUTCOME[outcome];
-  return <span className={o.className}>{o.label}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1 ${o.className}`}>
+      <svg aria-hidden viewBox="0 0 17 17" className="size-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={MARKS[o.mark]} />
+      </svg>
+      {o.label}
+    </span>
+  );
 }
 
 export function ago(at: number, now = Date.now()) {
@@ -26,16 +39,48 @@ export function ago(at: number, now = Date.now()) {
   return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function Thumb({ entry, size = 48 }: { entry: Entry; size?: number }) {
-  if (!entry.thumb) return <span className="block border border-line bg-paper" style={{ width: size, height: size }} />;
-  // eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize
-  return <img src={entry.thumb} alt={`Your doodle of a ${entry.label}`} width={size} height={size} className="border border-line" />;
+/** A stable small angle per item, so the wall looks hand-pasted but doesn't jump around. */
+export function tilt(seed: string, max = 2.4) {
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return `${(((h % 1000) + 1000) % 1000 / 1000 * 2 - 1) * max}deg`;
+}
+
+/** A doodle from your history, pasted in as a polaroid. */
+export function Polaroid({ entry, children }: { entry: Entry; children?: React.ReactNode }) {
+  return (
+    <figure className="tile sheet p-2.5 pb-3" style={{ ['--r' as string]: tilt(entry.id) }}>
+      {entry.thumb ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local data URL, nothing to optimize
+        <img src={entry.thumb} alt={`Your doodle of a ${entry.label}`} className="graph aspect-square w-full mix-blend-multiply" />
+      ) : (
+        <span className="graph block aspect-square w-full" />
+      )}
+      <figcaption className="px-1 pt-2">
+        <p className="truncate text-[17px] font-bold text-ink">{entry.label}</p>
+        <p className="text-[13.5px]"><OutcomeText outcome={entry.outcome} /></p>
+        {children}
+      </figcaption>
+    </figure>
+  );
+}
+
+/** A sticky note with one number on it. */
+export function Note({ label, value, seed, children }: { label: string; value?: string; seed: string; children?: React.ReactNode }) {
+  return (
+    <div className="sheet px-5 pb-4 pt-5" style={{ rotate: tilt(seed, 1.2) }}>
+      <dt className="text-[15px] text-ink-soft">{label}</dt>
+      <dd className="mt-1 truncate text-[30px] font-extrabold leading-tight text-ink">{value ?? children}</dd>
+    </div>
+  );
 }
 
 export function PageTitle({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <h1 className="text-[clamp(1.6rem,3vw,2.1rem)] font-extrabold tracking-tight text-ink">{title}</h1>
+    <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
+      <h1 className="text-[clamp(1.8rem,3.4vw,2.4rem)] font-extrabold tracking-tight text-ink">
+        <span className="hand-underline">{title}</span>
+      </h1>
       {children}
     </div>
   );

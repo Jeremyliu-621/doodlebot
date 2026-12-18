@@ -1,8 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { ago, OutcomeText, PageTitle, Thumb } from '@/components/dash';
-import { ACTIONS } from '@/lib/actions';
+import { Doodle } from '@/components/Doodle';
+import { Note, PageTitle, Polaroid, ago } from '@/components/dash';
 import { useHistory } from '@/lib/history';
 
 export default function Overview() {
@@ -15,46 +15,43 @@ export default function Overview() {
 
   return (
     <>
-      <PageTitle title="Overview" />
+      <PageTitle title="Your scrapbook" />
 
-      <dl className="grid grid-cols-2 gap-px border border-line bg-line lg:grid-cols-4">
-        <Stat label="Doodles drawn" value={history.length.toString()} />
-        <Stat label="Actions run" value={ran.toString()} />
-        <Stat label="Average guess time" value={history.length ? `${avgMs.toFixed(1)} ms` : '–'} />
-        <Stat label="Drawn most" value={favorite ? `${ACTIONS[favorite[0]]?.emoji ?? ''} ${favorite[0]}` : '–'} />
+      <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
+        <Note seed="drawn" label="Doodles drawn" value={history.length.toString()} />
+        <Note seed="ran" label="Put on your calendar" value={ran.toString()} />
+        <Note seed="ms" label="Average guess" value={history.length ? `${avgMs.toFixed(1)} ms` : '–'} />
+        <Note seed="fav" label="You draw most">
+          {favorite ? (
+            <span className="flex items-center gap-2">
+              <Doodle label={favorite[0]} className="size-9 shrink-0" weight={1.4} />
+              <span className="truncate text-[22px]">{favorite[0]}</span>
+            </span>
+          ) : (
+            '–'
+          )}
+        </Note>
       </dl>
 
-      <section className="mt-12" aria-labelledby="recent">
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 id="recent" className="text-xl font-extrabold text-ink">Recent doodles</h2>
+      <section className="mt-16" aria-labelledby="recent">
+        <div className="mb-6 flex items-baseline justify-between">
+          <h2 id="recent" className="text-[22px] font-extrabold text-ink">Pasted in lately</h2>
           {history.length > 0 && (
-            <Link href="/dashboard/history" className="text-[15px] text-muted hover:text-ink">
+            <Link href="/dashboard/history" className="text-[16px] text-muted underline decoration-dashed underline-offset-4 hover:text-ink">
               See all {history.length}
             </Link>
           )}
         </div>
 
         {history.length === 0 ? (
-          <div className="graph flex flex-col items-start gap-3 border border-line-strong p-8">
-            <p className="text-2xl font-extrabold text-ink">nothing here yet.</p>
-            <p className="text-muted">Draw something and run it, and it shows up here.</p>
-            <Link href="/" className="sketch-soft bg-ink px-4 py-2 font-bold text-bg transition-transform hover:-translate-y-px">
-              Draw a doodle
-            </Link>
-          </div>
+          <Empty />
         ) : (
-          <ul className="divide-y divide-line border-y border-line">
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-6">
             {history.slice(0, 6).map((e) => (
-              <li key={e.id} className="flex items-center gap-4 py-3">
-                <Thumb entry={e} />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium">{e.label}</p>
-                  <p className="truncate text-[15px] text-muted">{e.text}</p>
-                </div>
-                <div className="text-right text-sm">
-                  <OutcomeText outcome={e.outcome} />
-                  <p className="text-muted">{ago(e.at)}</p>
-                </div>
+              <li key={e.id}>
+                <Polaroid entry={e}>
+                  <p className="text-[13px] text-faint">{ago(e.at)}</p>
+                </Polaroid>
               </li>
             ))}
           </ul>
@@ -64,11 +61,15 @@ export default function Overview() {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+export function Empty() {
   return (
-    <div className="bg-paper p-5">
-      <dt className="text-sm text-muted">{label}</dt>
-      <dd className="mt-1 truncate text-2xl font-semibold">{value}</dd>
+    <div className="flex flex-col items-center gap-4 border-2 border-dashed border-line-strong px-8 py-14 text-center">
+      <Doodle label="pencil" draw pace={0.3} className="size-20 text-faint" weight={1.2} />
+      <p className="text-[24px] font-extrabold text-ink">Nothing pasted in yet.</p>
+      <p className="max-w-[36ch] text-[17px] text-muted">Every doodle you run ends up here as a polaroid, with what it did.</p>
+      <Link href="/#draw" className="ink-btn mt-2 h-11 px-5 text-[16px]">
+        Draw a doodle
+      </Link>
     </div>
   );
 }

@@ -175,13 +175,23 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
   // Match the canvas buffer to its on-screen size so lines are not stretched.
   useEffect(() => {
     const c = canvas.current!;
+    // On resize, scale what's drawn to the new size instead of losing it.
     const fit = () => {
       const r = c.getBoundingClientRect();
-      if (c.width === Math.round(r.width) && c.height === Math.round(r.height)) return;
-      c.width = r.width;
-      c.height = r.height;
-      strokes.current = [];
-      setEmpty(true);
+      const w = Math.round(r.width), h = Math.round(r.height);
+      if (!w || (c.width === w && c.height === h)) return;
+      const k = c.width ? w / c.width : 1;
+      c.width = w;
+      c.height = h;
+      strokes.current = strokes.current.map((st) => st.map((q) => ({ x: q.x * k, y: q.y * k })));
+      const g = pen();
+      for (const st of strokes.current) {
+        g.beginPath();
+        g.moveTo(st[0].x, st[0].y);
+        for (const q of st) g.lineTo(q.x, q.y);
+        if (st.length === 1) g.lineTo(st[0].x + 0.1, st[0].y);
+        g.stroke();
+      }
     };
     fit();
     window.addEventListener('resize', fit);
@@ -212,7 +222,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
             {ready ? (
               <>
                 <Doodle key={prompt} label={PROMPTS[prompt]} draw pace={0.35} weight={1.1} className="size-[38%] text-line-strong" />
-                <p className="mt-3 text-[18px]">try a {PROMPTS[prompt]}</p>
+                <p className="mt-3 text-[18px]">try {/^[aeiou]/.test(PROMPTS[prompt]) ? 'an' : 'a'} {PROMPTS[prompt]}</p>
               </>
             ) : (
               <p className="text-[18px]">sharpening pencils…</p>

@@ -81,7 +81,7 @@ export default function Connections() {
                     <span className="font-normal text-muted">{app.connected ? 'Connected' : 'Not connected'}</span>
                   </p>
                   <p className="mt-1 text-[15px] text-muted">
-                    Used by {doodles.length} doodles: {doodles.map(([l, a]) => `${a.emoji} ${l}`).join(', ')}
+                    Used by {doodles.length} doodles: {doodles.map(([l]) => l).join(', ')}
                   </p>
                 </div>
                 {!app.connected && (
