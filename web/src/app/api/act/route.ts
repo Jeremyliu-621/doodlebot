@@ -7,25 +7,16 @@
 // 3. Actions marked `ask` stop before the tool runs and return what they would do. The
 //    page shows it, and a second request with `confirm` runs exactly those arguments.
 
-import { anthropic } from '@ai-sdk/anthropic';
-import { google } from '@ai-sdk/google';
 import { Composio } from '@composio/core';
 import { VercelProvider } from '@composio/vercel';
-import { generateText, stepCountIs, type ToolSet } from 'ai';
+import { stepCountIs, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { ACTIONS, APPS, toolkitOf } from '@/lib/actions';
+import { generate, pickModels } from '@/lib/model';
 
 // Created on first request, so builds and previews without keys still work.
 let client: Composio<VercelProvider> | undefined;
 const getComposio = () => (client ??= new Composio({ provider: new VercelProvider() }));
-// Uses Gemini if GOOGLE_GENERATIVE_AI_API_KEY is set (free tier works), else Claude.
-// DOODLEBOT_MODEL overrides the model id.
-function pickModel() {
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(process.env.DOODLEBOT_MODEL ?? 'gemini-flash-latest');
-  if (process.env.ANTHROPIC_API_KEY) return anthropic(process.env.DOODLEBOT_MODEL ?? 'claude-sonnet-5-5');
-  return null;
-}
-
 const Body = z.object({
   userId: z.string().min(8).max(64),
   label: z.string(),
@@ -51,8 +42,7 @@ export async function POST(req: Request) {
   if (!action) return reply({ kind: 'error', text: `no action for ${label}` }, 400);
   if (!action.tools?.length) return reply({ kind: 'said', text: `i'll ${action.says}.` });
 
-  const model = pickModel();
-  if (!process.env.COMPOSIO_API_KEY || !model) {
+  if (!process.env.COMPOSIO_API_KEY || !pickModels().length) {
     return reply({ kind: 'error', text: 'this doodlebot has no keys yet. see .env.example' }, 503);
   }
   const composio = getComposio();
@@ -112,8 +102,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toLocaleString('en-US', { timeZone: timezone, dateStyle: 'full', timeStyle: 'short' });
-    const result = await generateText({
-      model,
+    const result = await generate({
       tools,
       stopWhen: stepCountIs(5),
       system: [
@@ -128,7 +117,7 @@ export async function POST(req: Request) {
         'Never invent email addresses. If the action needs one and the note has none, draft instead of sending.',
       ].join('\n'),
       prompt: note ? `Note from the user: ${note}` : 'No note. Use defaults.',
-    });
+    }, () => !ran.length && !planned);
 
     if (action.ask) {
       if (!planned) return reply({ kind: 'said', text: result.text || "couldn't find anything to do that to." });

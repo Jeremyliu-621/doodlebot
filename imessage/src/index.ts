@@ -14,7 +14,9 @@ type ActResponse =
   | { kind: 'confirm'; text: string; tool: string; args: Record<string, unknown> }
   | { kind: 'error'; text: string };
 
-const ACT_URL = process.env.DOODLEBOT_ACT_URL ?? 'http://localhost:3456/api/act';
+const SERVER = process.env.DOODLEBOT_URL ?? 'http://localhost:3456';
+const ACT_URL = `${SERVER}/api/act`;
+const CHAT_URL = `${SERVER}/api/chat`;
 const TIMEZONE = process.env.DOODLEBOT_TIMEZONE ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 const SURE = 0.35; // phone drawings score lower than the website's canvas, so the bar is lower
 
@@ -26,6 +28,28 @@ const app = await Spectrum({
 
 // A stable, private id per phone number, so each person's connected apps stay theirs.
 const userIdOf = (sender: string) => 'imsg-' + createHash('sha256').update(sender).digest('hex').slice(0, 24);
+
+// The last few messages per conversation, so text replies have context, and what the last doodle did.
+type Turn = { role: 'user' | 'assistant'; content: string };
+const history = new Map<string, Turn[]>();
+const lastDoodle = new Map<string, string>();
+function remember(spaceId: string, ...turns: Turn[]) {
+  const h = [...(history.get(spaceId) ?? []), ...turns].slice(-16);
+  history.set(spaceId, h);
+}
+
+async function chat(spaceId: string): Promise<string> {
+  try {
+    const res = await fetch(CHAT_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ messages: history.get(spaceId) ?? [], last: lastDoodle.get(spaceId) }),
+    });
+    return ((await res.json()) as { text: string }).text;
+  } catch {
+    return 'draw me something ✏️';
+  }
+}
 
 // Risky actions waiting for a "yes", per conversation.
 const pending = new Map<string, { label: string; tool: string; args: Record<string, unknown> }>();
@@ -74,25 +98,32 @@ for await (const [space, message] of app.messages) {
       if (top.p < SURE) return `hmm. a ${top.label}? or a ${g[1]?.label}? try again, a bit bigger.`;
       pending.delete(space.id);
       const head = `a ${top.label}! (${Math.round(top.p * 100)}% sure)`;
-      return `${head}\n\n${say(await act(userId, top.label), space.id, top.label)}`;
+      const out = say(await act(userId, top.label), space.id, top.label);
+      lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${out.replace(/https?:\S+/g, '<link>')}`);
+      return `${head}\n\n${out}`;
     });
+    remember(space.id, { role: 'user', content: '(sent a drawing)' }, { role: 'assistant', content: reply });
     await space.send(reply);
     continue;
   }
 
   if (c.type === 'text') {
     await message.read();
+    remember(space.id, { role: 'user', content: c.text });
     const wait = pending.get(space.id);
+    let reply: string;
     if (wait && /^\s*(y|yes|yep|yeah|do it|ok)\b/i.test(c.text)) {
       pending.delete(space.id);
-      const r = await space.responding(() => act(userId, wait.label, { tool: wait.tool, args: wait.args }));
-      await space.send(say(r, space.id, wait.label));
+      reply = say(await space.responding(() => act(userId, wait.label, { tool: wait.tool, args: wait.args })), space.id, wait.label);
+      lastDoodle.set(space.id, `a ${wait.label}, confirmed. result: ${reply}`);
     } else if (wait && /^\s*(n|no|nope|cancel)\b/i.test(c.text)) {
       pending.delete(space.id);
-      await space.send('okay, leaving it alone.');
+      reply = 'okay, leaving it alone.';
     } else {
-      await space.send('draw me something ✏️\ntap + then the heart (digital touch), or turn your phone sideways for handwriting.');
+      reply = await space.responding(() => chat(space.id));
     }
+    remember(space.id, { role: 'assistant', content: reply });
+    await space.send(reply);
   }
   // Read receipts, typing, reactions and the rest: ignore, or the bot talks to itself.
 }
