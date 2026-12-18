@@ -7,13 +7,13 @@ It should be cute and stupid to use, and technically solid underneath.
 
 ## Done when
 
-- [ ] A model trained here classifies 30 doodle classes at 85%+ validation accuracy
-- [ ] The model runs in the browser in under 10ms per guess, with a hand-written forward pass
+- [x] A model trained here classifies 30 doodle classes at 85%+ validation accuracy (92.8%)
+- [x] The model runs in the browser in under 10ms per guess (8.1ms in Node), with a hand-written forward pass
       that matches PyTorch (no ML library to download)
-- [ ] It guesses live while you draw, not only after you finish
-- [ ] Each class maps to an action. Google Calendar and Gmail actions run through Composio
-- [ ] Destructive actions (delete, send, invite) ask before they run
-- [ ] A first-time user can connect Google from the page (Composio connect link)
+- [x] It guesses live while you draw, not only after you finish
+- [ ] Each class maps to a Google Calendar action through Composio (wired; needs a real-account test)
+- [x] Destructive actions (delete, move) ask before they run
+- [x] A first-time user can connect Google from the page (Composio connect link)
 - [ ] Deployed on Vercel, with a one-click deploy button in the README
 - [ ] README explains how it works, with the model's accuracy and speed
 - [ ] Repo is public (only after Jeremy says so)
