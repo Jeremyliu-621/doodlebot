@@ -2,7 +2,8 @@
 // It knows every doodle and what it does, and what happened with the last one, but it never acts:
 // actions only come from drawings, so a chat message can't change anyone's apps.
 //
-// POST { messages: [{ role, content }], last?: string } -> { text }
+// POST { messages: [{ role, content }], last?: string, draw?: string[] } -> { text, doodles? }
+// With `draw` (the words the bot can draw), it answers with 1 to 3 of them instead, like a rebus.
 
 import { z } from 'zod';
 import { ACTIONS, appsFor } from '@/lib/actions';
@@ -11,6 +12,7 @@ import { generate, pickModels } from '@/lib/model';
 const Body = z.object({
   messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(2000) })).min(1).max(24),
   last: z.string().max(500).optional(), // what happened with the last doodle, in a sentence
+  draw: z.array(z.string().max(40)).max(60).optional(),
 });
 
 const DOODLES = Object.entries(ACTIONS)
@@ -35,10 +37,18 @@ export async function POST(req: Request) {
         'Never make up a result. If they ask what happened, use the last doodle below.',
         `The doodles:\n${DOODLES}`,
         body.data.last ? `The last doodle: ${body.data.last}` : 'They have not sent a doodle yet.',
-      ].join('\n\n'),
+        body.data.draw
+          ? `You only answer in drawings. Reply with 1 to 3 words from this list, comma-separated, nothing else, like a little picture sentence (for "what does the skull do?": skull, arrow, calendar, cross. For "hi": smiley face, heart. For "can you book my gym time?": dumbbell, question). The list: ${body.data.draw.join(', ')}`
+          : '',
+      ].filter(Boolean).join('\n\n'),
       // Start at their first message: some models refuse a conversation that opens with the assistant.
       messages: body.data.messages.slice(Math.max(0, body.data.messages.findIndex((m) => m.role === 'user'))),
     });
+    if (body.data.draw) {
+      const allowed = new Set(body.data.draw);
+      const doodles = text.toLowerCase().split(/[,\n]/).map((w) => w.trim().replace(/[^a-z ]/g, '')).filter((w) => allowed.has(w)).slice(0, 4);
+      return Response.json({ text: text.trim(), doodles });
+    }
     return Response.json({ text: text.trim() || 'draw me something ✏️' });
   } catch (err) {
     console.error('chat failed', err);

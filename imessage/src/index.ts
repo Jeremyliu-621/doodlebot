@@ -1,11 +1,16 @@
 // doodlebot over iMessage. Text the bot a drawing (Messages' sketch or handwriting); it guesses the
 // doodle with the same model as the website, then runs that doodle's action through the website's
 // /api/act route (Composio + Gemini). Risky doodles ask you to reply "yes" first.
+//
+// It answers in drawings wherever it can: what it thinks you drew, a check when it's done, a cross
+// when something failed, and little doodle sentences when you text it. Words only where a drawing
+// can't do the job: connect links, "are you sure?", polls, and what it read from your inbox.
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { Spectrum, poll } from 'spectrum-ts';
+import { Spectrum, attachment, poll, type ContentInput } from 'spectrum-ts';
 import { imessage } from '@spectrum-ts/imessage';
 import { ACTIONS, DONE } from '../../web/src/lib/actions.ts';
+import { VOCAB, drawRow } from './draw.ts';
 import { guess } from './see.ts';
 
 // Same shape as ActResponse in web/src/app/api/act/route.ts.
@@ -39,16 +44,30 @@ function remember(spaceId: string, ...turns: Turn[]) {
   history.set(spaceId, h);
 }
 
-async function chat(spaceId: string): Promise<string> {
+// A reply: any of a row of drawings, some words, and a poll, sent in that order.
+type Reply = { draw?: string[]; text?: string; poll?: { title: string; options: string[] } };
+
+async function send(space: { send(c: ContentInput): Promise<unknown> }, r: Reply) {
+  const png = r.draw?.length ? drawRow(r.draw) : null;
+  if (png) await space.send(attachment(png, { name: 'doodle.png', mimeType: 'image/png' }));
+  if (r.text) await space.send(r.text);
+  if (r.poll) await space.send(poll(r.poll.title, r.poll.options));
+}
+const describe = (r: Reply) => [r.draw?.length ? `(drew: ${r.draw.join(', ')})` : '', r.text ?? '', r.poll ? `(poll: ${r.poll.title})` : ''].filter(Boolean).join(' ');
+
+// Text messages get a doodle sentence back, written by the model from the doodles we can draw.
+async function chat(spaceId: string): Promise<Reply> {
   try {
     const res = await fetch(CHAT_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ messages: history.get(spaceId) ?? [], last: lastDoodle.get(spaceId) }),
+      body: JSON.stringify({ messages: history.get(spaceId) ?? [], last: lastDoodle.get(spaceId), draw: VOCAB }),
     });
-    return ((await res.json()) as { text: string }).text;
+    const body = (await res.json()) as { text: string; doodles?: string[] };
+    const words = (body.doodles ?? []).filter((w) => VOCAB.includes(w));
+    return words.length ? { draw: words } : { text: body.text };
   } catch {
-    return 'draw me something ✏️';
+    return { draw: ['pencil', 'question'] };
   }
 }
 
@@ -96,29 +115,33 @@ async function act(userId: string, label: string, confirm?: { tool: string; args
   }
 }
 
-function say(r: ActResponse, spaceId: string, label: string): string {
+function say(r: ActResponse, spaceId: string, label: string): Reply {
   if (r.kind === 'said') {
-    const lines = (r.ran ?? []).filter((x) => !x.ok || DONE[x.tool]).map((x) => (x.ok ? `✓ ${DONE[x.tool]}` : `✗ ${x.tool} didn't work`));
-    return [r.text, ...lines].join('\n');
+    const ran = r.ran ?? [];
+    const failed = ran.filter((x) => !x.ok);
+    if (failed.length) return { draw: [label, 'cross'], text: `${failed.map((x) => x.tool.split('_')[0].toLowerCase()).join(' and ')} didn't work` };
+    if (ran.some((x) => DONE[x.tool])) return { draw: [label, 'check'] }; // it changed something: a check says it all
+    if (!ran.length && !ACTIONS[label]?.tools?.length) return { draw: [label, 'heart'] }; // the potato
+    return { text: r.text }; // it read something for you, like your inbox: that needs words
   }
-  if (r.kind === 'connect') return `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen send the doodle again.`;
+  if (r.kind === 'connect') return { text: `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen send the doodle again.` };
   if (r.kind === 'confirm') {
     pending.set(spaceId, { label, tool: r.tool, args: r.args });
-    return `${r.text}\n\nreply yes to do it.`;
+    return { draw: [label, 'question'], text: `${r.text}\n\nreply yes to do it.` };
   }
-  return r.text;
+  return { draw: ['cross'], text: r.text };
 }
 
 // Runs a calendar doodle for a time, picked on the poll or typed.
-async function runWhen(space: { id: string; responding<T>(fn: () => T | Promise<T>): Promise<T> }, userId: string, label: string, note: string, said: string) {
+async function runWhen(space: { id: string; responding<T>(fn: () => T | Promise<T>): Promise<T> }, userId: string, label: string, note: string, said: string): Promise<Reply> {
   const r = await space.responding(() => act(userId, label, undefined, note));
-  let reply: string;
+  let reply: Reply;
   if (r.kind === 'connect') {
     // Keep the doodle; once they've connected, the time is all we need again.
     askWhen.set(space.id, { label, at: Date.now() });
-    reply = `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen text me the time again.`;
+    reply = { text: `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen text me the time again.` };
   } else reply = say(r, space.id, label);
-  lastDoodle.set(space.id, `a ${label}, for "${said}". result: ${reply.replace(/https?:\S+/g, '<link>')}`);
+  lastDoodle.set(space.id, `a ${label}, for "${said}". result: ${describe(reply).replace(/https?:\S+/g, '<link>')}`);
   return reply;
 }
 
@@ -130,81 +153,79 @@ for await (const [space, message] of app.messages) {
   const sender = message.sender?.id;
   if (message.direction !== 'inbound' || !sender) continue;
   const userId = userIdOf(sender);
+  let reply: Reply | null = null;
+  let heard = '';
 
   if (c.type === 'attachment' && c.mimeType.startsWith('image/')) {
     await message.read();
-    const reply = await space.responding(async (): Promise<string | { text: string; poll?: string[] }> => {
+    heard = '(sent a drawing)';
+    reply = await space.responding(async (): Promise<Reply> => {
       const bytes = await c.read();
       // Keep a local copy (probes/ is gitignored) to tune the model on real phone drawings.
       await writeFile(`probes/${Date.now()}.png`, bytes).catch(() => {});
       const g = guess(bytes);
       console.log(new Date().toISOString(), g.map((x) => `${x.label} ${Math.round(x.p * 100)}%`).join(', '));
       const top = g[0];
-      if (!top) return "i couldn't find a drawing in that.";
-      if (top.p < SURE) return `hmm. a ${top.label}? or a ${g[1]?.label}? try again, a bit bigger.`;
+      if (!top) return { draw: ['pencil', 'question'] };
+      if (top.p < SURE) return { draw: [top.label, 'question'] }; // "is it this?" draw it again
       pending.delete(space.id);
-      const head = `a ${top.label}! (${Math.round(top.p * 100)}% sure)`;
       askWhen.delete(space.id);
       if (makesEvent(top.label)) {
         const choices = dayChoices();
         askWhen.set(space.id, { label: top.label, at: Date.now(), choices: new Map(choices) });
-        return { text: `${head}\ni can ${ACTIONS[top.label]!.says}. when?`, poll: choices.map(([title]) => title) };
+        return { draw: [top.label], poll: { title: `${ACTIONS[top.label]!.says}. when?`, options: choices.map(([t]) => t) } };
       }
-      const out = say(await act(userId, top.label), space.id, top.label);
-      lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${out.replace(/https?:\S+/g, '<link>')}`);
-      return `${head}\n\n${out}`;
+      const r = say(await act(userId, top.label), space.id, top.label);
+      lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${describe(r).replace(/https?:\S+/g, '<link>')}`);
+      return r;
     });
-    const out = typeof reply === 'string' ? { text: reply } : reply;
-    remember(space.id, { role: 'user', content: '(sent a drawing)' }, { role: 'assistant', content: out.text });
-    await space.send(out.text);
-    if ('poll' in out && out.poll) await space.send(poll('when?', out.poll));
-    continue;
   }
 
   // A tap on a "when?" poll: a day opens the hours for that day; an hour runs the doodle.
-  if (c.type === 'poll_option' && c.selected) {
+  else if (c.type === 'poll_option' && c.selected) {
     const when = askWhen.get(space.id);
     const note = when?.choices?.get(c.title);
     if (!when || !note || Date.now() - when.at > WHEN_TTL) continue;
+    heard = `(picked "${c.title}")`;
     if (note.startsWith('day:')) {
       const times = timeChoices(Number(note.slice(4)));
       askWhen.set(space.id, { label: when.label, at: Date.now(), choices: new Map(times) });
-      await space.send(poll(`${c.title}, what time?`, times.map(([t]) => t)));
-      continue;
+      reply = { poll: { title: `${c.title}, what time?`, options: times.map(([t]) => t) } };
+    } else {
+      askWhen.delete(space.id);
+      reply = await runWhen(space, userId, when.label, note, c.title);
     }
-    askWhen.delete(space.id);
-    const reply = await runWhen(space, userId, when.label, note, c.title);
-    remember(space.id, { role: 'user', content: `(picked "${c.title}")` }, { role: 'assistant', content: reply });
-    await space.send(reply);
-    continue;
   }
 
-  if (c.type === 'text') {
+  else if (c.type === 'text') {
     await message.read();
+    heard = c.text;
     remember(space.id, { role: 'user', content: c.text });
     const wait = pending.get(space.id);
     const when = askWhen.get(space.id);
-    let reply: string;
     if (when && Date.now() - when.at < WHEN_TTL && !wait) {
       askWhen.delete(space.id);
-      if (/^\s*(nvm|never ?mind|cancel|no|nope|stop)\b/i.test(c.text)) {
-        reply = 'okay, never mind.';
-      } else {
+      if (/^\s*(nvm|never ?mind|cancel|no|nope|stop)\b/i.test(c.text)) reply = { draw: ['heart'] };
+      else {
         const note = /^\s*(now|asap|right now|whenever|any ?time)\s*[.!]*\s*$/i.test(c.text) ? 'now' : c.text;
         reply = await runWhen(space, userId, when.label, note, c.text);
       }
     } else if (wait && /^\s*(y|yes|yep|yeah|do it|ok)\b/i.test(c.text)) {
       pending.delete(space.id);
       reply = say(await space.responding(() => act(userId, wait.label, { tool: wait.tool, args: wait.args })), space.id, wait.label);
-      lastDoodle.set(space.id, `a ${wait.label}, confirmed. result: ${reply}`);
+      lastDoodle.set(space.id, `a ${wait.label}, confirmed. result: ${describe(reply)}`);
     } else if (wait && /^\s*(n|no|nope|cancel)\b/i.test(c.text)) {
       pending.delete(space.id);
-      reply = 'okay, leaving it alone.';
+      reply = { draw: [wait.label, 'cross'] };
     } else {
       reply = await space.responding(() => chat(space.id));
     }
-    remember(space.id, { role: 'assistant', content: reply });
-    await space.send(reply);
+    heard = '';
   }
   // Read receipts, typing, reactions and the rest: ignore, or the bot talks to itself.
+  if (!reply) continue;
+
+  if (heard) remember(space.id, { role: 'user', content: heard });
+  remember(space.id, { role: 'assistant', content: describe(reply) });
+  await send(space, reply);
 }
