@@ -31,12 +31,6 @@ export function SiteNav() {
   const inDashboard = path.startsWith('/dashboard');
 
   return (
-    <>
-      {away && (
-        <span key="whoosh" aria-hidden className="nav-whoosh pointer-events-none fixed left-1/2 top-2 z-50 text-[22px] font-extrabold text-ink">
-          zoop!
-        </span>
-      )}
     <header
       data-away={away === null ? undefined : away}
       className={`nav-comic fixed inset-x-0 top-0 z-50 bg-bg/85 px-6 backdrop-blur-md transition-colors ${
@@ -68,8 +62,6 @@ export function SiteNav() {
           </Link>
         </div>
       </div>
-      <span aria-hidden className="nav-speedlines" />
     </header>
-    </>
   );
 }
