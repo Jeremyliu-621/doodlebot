@@ -13,11 +13,11 @@ export function Playground() {
 
   return (
     <>
-      <div id="draw" tabIndex={-1} className="mx-auto mt-12 max-w-[980px] scroll-mt-24 outline-none">
+      <div id="draw" tabIndex={-1} className="mx-auto mt-8 max-w-[980px] scroll-mt-24 outline-none">
         <Studio ref={studio} />
       </div>
 
-      <section className="mx-auto mt-24 max-w-[980px]" aria-labelledby="cheatsheet">
+      <section className="mx-auto mt-36 max-w-[980px]" aria-labelledby="cheatsheet">
         <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <h2 id="cheatsheet" className="text-[26px] font-extrabold text-ink">
             Thirty things it knows

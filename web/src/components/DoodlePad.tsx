@@ -2,10 +2,8 @@
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { classify, loadModel, rasterize, type Guess, type Stroke } from '@/lib/doodle';
-import { Doodle, type Strokes } from './Doodle';
+import { type Strokes } from './Doodle';
 
-// Doodles the empty pad suggests, one after another, drawn faintly like a tracing.
-const PROMPTS = ['birthday cake', 'coffee cup', 'skull', 'dumbbell', 'headphones', 'pizza', 'alarm clock', 'dog'];
 
 export type PadHandle = {
   clear: () => void;
@@ -33,15 +31,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
   const [ready, setReady] = useState(false);
   const [empty, setEmpty] = useState(true);
   const [sheet, setSheet] = useState<'idle' | 'crumple' | 'fresh'>('idle');
-  const [prompt, setPrompt] = useState(0);
   const playing = useRef(0); // id of the replay in progress; 0 when none
-
-  // Cycle the suggestion while the pad is empty.
-  useEffect(() => {
-    if (!empty || !ready) return;
-    const t = setInterval(() => setPrompt((i) => (i + 1) % PROMPTS.length), 3800);
-    return () => clearInterval(t);
-  }, [empty, ready]);
 
   useEffect(() => {
     loadModel().then(() => setReady(true));
@@ -220,10 +210,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
         {empty && (
           <div aria-hidden className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-faint">
             {ready ? (
-              <>
-                <Doodle key={prompt} label={PROMPTS[prompt]} draw pace={0.35} weight={1.1} className="size-[38%] text-line-strong" />
-                <p className="mt-3 text-[18px]">try {/^[aeiou]/.test(PROMPTS[prompt]) ? 'an' : 'a'} {PROMPTS[prompt]}</p>
-              </>
+              <p className="text-[20px]">draw here</p>
             ) : (
               <p className="text-[18px]">sharpening pencils…</p>
             )}
@@ -235,7 +222,7 @@ export function DoodlePad({ ref, onGuess, onClear }: Props) {
         disabled={empty}
         aria-label="Clear the pad"
         title="Crumple it up"
-        className="ink-btn ghost absolute right-4 top-4 z-10 h-9 px-3.5 text-[14px] disabled:pointer-events-none disabled:opacity-0"
+        className="ink-btn ghost absolute right-4 top-4 z-10 h-9 px-3.5 text-[14px] disabled:pointer-events-none disabled:opacity-0!"
       >
         <svg aria-hidden viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 9c-1 3 0 7 3 9 3 2 7 1 9-2 2-3 1-7-1-9-3-2-6-2-8-1" />

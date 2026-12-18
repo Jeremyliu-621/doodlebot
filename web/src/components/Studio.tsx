@@ -95,16 +95,20 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
 
       {/* The bot talks in the margin: what it sees, when, and how sure it is, split by pencil lines. */}
       <section aria-live="polite" className="flex min-h-full flex-col md:pt-4">
-        <p key={top?.label ?? 'none'} className="animate-pop text-[clamp(2.2rem,4vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
-          {top ? <>a {top.label}{sure ? '.' : '?'}</> : <>Your turn.</>}
-        </p>
-        <p className="mt-3 min-h-[1.6em] text-[19px] text-ink-soft">
-          {!top ? '' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
-        </p>
+        {top && (
+          <>
+            <p key={top.label} className="animate-pop text-[clamp(2.2rem,4vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
+              a {top.label}{sure ? '.' : '?'}
+            </p>
+            <p className="mt-3 min-h-[1.6em] text-[19px] text-ink-soft">
+              {sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
+            </p>
+          </>
+        )}
 
+        {/* Before the first stroke the margin only offers a few to try. */}
         {!top && (
           <>
-            <PencilRule />
             <p className="mb-3 text-[14px] text-muted">Try one</p>
             <ul className="animate-pop grid grid-cols-2 gap-x-6 gap-y-5">
               {TRY.map((label) => (
