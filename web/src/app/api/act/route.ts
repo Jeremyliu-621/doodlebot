@@ -13,7 +13,9 @@ import { generateText, stepCountIs, type ToolSet } from 'ai';
 import { z } from 'zod';
 import { ACTIONS } from '@/lib/actions';
 
-const composio = new Composio({ provider: new VercelProvider() });
+// Created on first request, so builds and previews without keys still work.
+let client: Composio<VercelProvider> | undefined;
+const getComposio = () => (client ??= new Composio({ provider: new VercelProvider() }));
 const MODEL = anthropic(process.env.DOODLEBOT_MODEL ?? 'claude-sonnet-5-5');
 
 const Body = z.object({
@@ -39,6 +41,11 @@ export async function POST(req: Request) {
   const action = ACTIONS[label];
   if (!action) return reply({ kind: 'error', text: `no action for ${label}` }, 400);
   if (!action.toolkit || !action.tool) return reply({ kind: 'said', text: `i'll ${action.says}.` });
+
+  if (!process.env.COMPOSIO_API_KEY || !process.env.ANTHROPIC_API_KEY) {
+    return reply({ kind: 'error', text: 'this doodlebot has no keys yet. see .env.example' }, 503);
+  }
+  const composio = getComposio();
 
   try {
     const connected = await composio.connectedAccounts.list({
