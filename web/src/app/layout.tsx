@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist_Mono, Shantell_Sans } from 'next/font/google';
 import { Footer } from '@/components/Footer';
+import { PaperFilters } from '@/components/paper';
 import { SiteNav } from '@/components/SiteNav';
 import './globals.css';
 
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" suppressHydrationWarning className={`${hand.variable} ${mono.variable}`}>
       <body className="flex min-h-screen flex-col bg-bg font-hand text-text antialiased">
+        <PaperFilters />
         <SiteNav />
         <div className="flex flex-1 flex-col pt-12">{children}</div>
         <Footer />
