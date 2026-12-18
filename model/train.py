@@ -106,7 +106,20 @@ def main():
     steps = EPOCHS * (len(xt) // BATCH)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=3e-3, total_steps=steps)
 
-    for epoch in range(EPOCHS):
+    # Save after every epoch and pick up from there, so a killed run loses at most one epoch.
+    (HERE / "checkpoints").mkdir(exist_ok=True)
+    resume = HERE / "checkpoints" / f"resume-{EPOCHS}.pt"
+    start = 0
+    if resume.exists():
+        state = torch.load(resume)
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        torch.set_rng_state(state["rng"])
+        start = state["epoch"]
+        print(f"resuming after epoch {start}", flush=True)
+
+    for epoch in range(start, EPOCHS):
         model.train()
         t0 = time.time()
         perm = torch.randperm(len(xt))
@@ -124,6 +137,8 @@ def main():
                 print(f"  batch {b}/{len(xt) // BATCH}  loss {loss.item():.3f}  {time.time() - t0:.0f}s", flush=True)
         _, acc = evaluate(model, xv, yv)
         print(f"epoch {epoch + 1}/{EPOCHS}  loss {total / (b + 1):.3f}  val acc {acc:.4f}  {time.time() - t0:.0f}s", flush=True)
+        torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "rng": torch.get_rng_state(), "epoch": epoch + 1}, resume)
 
     preds, acc = evaluate(model, xv, yv)
     per_class = {
@@ -136,7 +151,6 @@ def main():
             confusion[key] = confusion.get(key, 0) + 1
     worst = dict(sorted(confusion.items(), key=lambda kv: -kv[1])[:10])
 
-    (HERE / "checkpoints").mkdir(exist_ok=True)
     torch.save(model.state_dict(), HERE / "checkpoints" / "doodle.pt")
 
     metrics = {"val_accuracy": round(acc, 4), "epochs": EPOCHS, "per_class": per_class, "top_confusions": worst}
