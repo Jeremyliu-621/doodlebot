@@ -123,13 +123,13 @@ export function Studio() {
                 }}
               >
                 <label htmlFor="note" className="text-[14px] text-muted">
-                  Anything I should know? (optional)
+                  When? (optional)
                 </label>
                 <input
                   id="note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="friday afternoon"
+                  placeholder="friday at 3, for 2 hours"
                   className="sketch-soft mt-1.5 block w-full bg-bg px-3 py-2 text-[16px] outline-none placeholder:text-faint"
                 />
                 <button type="submit" disabled={busy} className={`${primary} mt-3`}>
