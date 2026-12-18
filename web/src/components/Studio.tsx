@@ -105,20 +105,19 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
         {!top && (
           <>
             <PencilRule />
-            <ul className="animate-pop -my-1">
+            <ul className="animate-pop grid grid-cols-2 gap-x-6 gap-y-4">
               {TRY.map((label) => (
                 <li key={label}>
                   <button
                     type="button"
                     onClick={() => pad.current?.play(DOODLES[label])}
-                    className="group flex w-full items-center gap-4 rounded-md py-1.5 text-left"
+                    className="flex w-full items-start gap-3 rounded-md text-left"
                   >
                     <Doodle label={label} className="redraw-on-hover size-10 shrink-0 text-ink" weight={1.3} />
                     <span className="min-w-0 leading-snug">
                       <span className="block text-[17px] text-ink">{label}</span>
                       <span className="block text-[15px] text-muted">{ACTIONS[label].says}</span>
                     </span>
-                    <span className="ml-auto text-[14px] text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">draw it</span>
                   </button>
                 </li>
               ))}
