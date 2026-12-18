@@ -1,4 +1,4 @@
-// Turns an iMessage drawing (a PNG of dark strokes on white, or on transparent) into the
+// Turns an iMessage drawing (a PNG of strokes on white, black or transparent) into the
 // 28x28 white-on-black image the model was trained on, and guesses it with the same forward
 // pass the website uses (web/src/lib/net.ts).
 //
@@ -27,13 +27,22 @@ const net: Net = {
 export function toInput(png: Buffer): Float32Array | null {
   const img = PNG.sync.read(png);
   const { width: W, height: H, data } = img;
-  // Ink is any opaque pixel noticeably darker than white. Fully transparent pixels are background.
+  // Ink is whatever differs from the background. Phones in light mode send dark ink on white, in dark
+  // mode white ink on black, and some drawings come on a transparent background. The background is
+  // what most of the border is.
+  const lum = (i: number) => (data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]!) / 3;
+  const opaque = (i: number) => data[i * 4 + 3]! > 128;
+  const border: number[] = [];
+  for (let x = 0; x < W; x += 4) border.push(x, (H - 1) * W + x);
+  for (let y = 0; y < H; y += 4) border.push(y * W, y * W + W - 1);
+  const clear = border.filter((i) => !opaque(i)).length > border.length / 2;
+  const bgLum = clear ? 0 : border.map(lum).sort((a, b) => a - b)[border.length >> 1]!;
+  const isInk = (i: number) => (clear ? opaque(i) : opaque(i) && Math.abs(lum(i) - bgLum) > 90);
+
   const ink = new Uint8Array(W * H);
   let minX = W, minY = H, maxX = -1, maxY = -1;
   for (let i = 0; i < W * H; i++) {
-    const a = data[i * 4 + 3]!;
-    const lum = (data[i * 4]! + data[i * 4 + 1]! + data[i * 4 + 2]!) / 3;
-    if (a > 128 && lum < 160) {
+    if (isInk(i)) {
       ink[i] = 1;
       const x = i % W, y = (i / W) | 0;
       if (x < minX) minX = x;

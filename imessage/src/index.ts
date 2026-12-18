@@ -167,17 +167,19 @@ for await (const [space, message] of app.messages) {
       console.log(new Date().toISOString(), g.map((x) => `${x.label} ${Math.round(x.p * 100)}%`).join(', '));
       const top = g[0];
       if (!top) return { draw: ['pencil', 'question'] };
-      if (top.p < SURE) return { draw: [top.label, 'question'] }; // "is it this?" draw it again
+      const pct = Math.round(top.p * 100);
+      if (top.p < SURE) return { draw: [top.label, 'question'], text: `a ${top.label}? only ${pct}% sure. draw it again?` };
+      const caption = `a ${top.label}. ${pct}% sure`;
       pending.delete(space.id);
       askWhen.delete(space.id);
       if (makesEvent(top.label)) {
         const choices = dayChoices();
         askWhen.set(space.id, { label: top.label, at: Date.now(), choices: new Map(choices) });
-        return { draw: [top.label], poll: { title: `${ACTIONS[top.label]!.says}. when?`, options: choices.map(([t]) => t) } };
+        return { draw: [top.label], text: caption, poll: { title: `${ACTIONS[top.label]!.says}. when?`, options: choices.map(([t]) => t) } };
       }
       const r = say(await act(userId, top.label), space.id, top.label);
       lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${describe(r).replace(/https?:\S+/g, '<link>')}`);
-      return r;
+      return { ...r, text: r.text ? `${caption}\n\n${r.text}` : caption };
     });
   }
 
