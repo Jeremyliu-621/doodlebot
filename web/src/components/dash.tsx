@@ -6,7 +6,7 @@ const OUTCOME: Record<Outcome, { label: string; className: string; mark: 'check'
   done: { label: 'Done', className: 'text-ok', mark: 'check' },
   confirmed: { label: 'Done after you said yes', className: 'text-ok', mark: 'check' },
   declined: { label: 'You said no', className: 'text-muted', mark: 'dash' },
-  'needs-connect': { label: 'Needed your calendar', className: 'text-muted', mark: 'dash' },
+  'needs-connect': { label: 'Needed an app connected', className: 'text-muted', mark: 'dash' },
   error: { label: 'Failed', className: 'text-err', mark: 'cross' },
   nothing: { label: 'Nothing to do', className: 'text-muted', mark: 'dash' },
 };

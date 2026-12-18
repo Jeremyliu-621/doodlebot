@@ -11,7 +11,7 @@ It should be cute and stupid to use, and technically solid underneath.
 - [x] The model runs in the browser in under 10ms per guess (8.1ms in Node), with a hand-written forward pass
       that matches PyTorch (no ML library to download)
 - [x] It guesses live while you draw, not only after you finish
-- [ ] Each class maps to a Google Calendar action through Composio (wired; needs a real-account test)
+- [ ] Each class maps to an action in Calendar, Gmail or Slack through Composio (wired; needs a real-account test)
 - [x] Destructive actions (delete, move) ask before they run
 - [x] A first-time user can connect Google from the page (Composio connect link)
 - [ ] Deployed on Vercel, with a one-click deploy button in the README

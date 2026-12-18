@@ -2,20 +2,15 @@
 
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { DoodlePad, type PadHandle } from '@/components/DoodlePad';
-import { ACTIONS } from '@/lib/actions';
+import { ACTIONS, APPS, DONE, READS, toolkitOf } from '@/lib/actions';
 import { Doodle, DOODLES, type Strokes } from '@/components/Doodle';
 import type { Guess } from '@/lib/doodle';
 import { addEntry, userId, type Outcome } from '@/lib/history';
-import type { ActResponse } from '@/app/api/act/route';
+import type { ActResponse, Ran } from '@/app/api/act/route';
 
 const TRY = ['birthday cake', 'coffee cup', 'skull', 'calendar']; // shown before you draw: one of each kind
 const SURE = 0.6; // below this the bot asks you to keep drawing
 
-const STAMPS: Record<string, string> = {
-  GOOGLECALENDAR_CREATE_EVENT: 'Added',
-  GOOGLECALENDAR_PATCH_EVENT: 'Moved',
-  GOOGLECALENDAR_DELETE_EVENT: 'Cancelled',
-};
 
 export type StudioHandle = { play: (strokes: Strokes) => void };
 
@@ -27,19 +22,19 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
   const [when, setWhen] = useState<WhenValue>({ day: null, time: '' });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ActResponse | null>(null);
-  const [stamp, setStamp] = useState<{ word: string; tone: 'ok' | 'no' } | null>(null);
+  const [ran, setRan] = useState<Ran[]>([]);
   useImperativeHandle(ref, () => ({ play: (s) => pad.current?.play(s) }), []);
 
   const onGuess = useCallback((g: Guess[], t: number) => {
     setGuesses(g);
     setMs(t);
     setResult(null);
-    setStamp(null);
+    setRan([]);
   }, []);
   const onClear = useCallback(() => {
     setGuesses([]);
     setResult(null);
-    setStamp(null);
+    setRan([]);
     setWhen({ day: null, time: '' });
   }, []);
 
@@ -75,9 +70,8 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
     setResult(r);
     setBusy(false);
     if (r.kind === 'said') {
-      log(confirm ? 'confirmed' : action?.tool ? 'done' : 'nothing', r.text);
-      const word = STAMPS[confirm?.tool ?? action?.tool ?? ''];
-      if (word) setStamp({ word, tone: 'ok' });
+      log(confirm ? 'confirmed' : action?.tools?.length ? 'done' : 'nothing', r.text);
+      setRan(r.ran ?? []);
     }
     if (r.kind === 'error') log('error', r.text);
     if (r.kind === 'connect') log('needs-connect', `Asked to connect ${r.toolkit}`);
@@ -130,7 +124,7 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
           </>
         )}
 
-        {sure && action?.tool && !result && (
+        {sure && action?.tools?.length && !result && (
           <>
             <PencilRule />
             <form
@@ -142,10 +136,14 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
             >
               <div className="flex items-end gap-5">
                 <div className="min-w-0 flex-1">
-                  {action.tool === 'GOOGLECALENDAR_CREATE_EVENT' ? (
+                  {action.tools.includes('GOOGLECALENDAR_CREATE_EVENT') ? (
                     <When value={when} onChange={setWhen} />
                   ) : (
-                    <p className="pb-2 text-[16px] text-muted">{action.ask ? 'I’ll check with you before changing anything.' : 'Read-only. Nothing changes.'}</p>
+                    <p className="pb-2 text-[16px] text-muted">{action.ask
+                        ? 'I’ll check with you before changing anything.'
+                        : action.tools.every((t) => READS.has(t))
+                          ? 'Read-only. Nothing changes.'
+                          : 'Saved as a draft. Nothing is sent.'}</p>
                   )}
                 </div>
                 <button type="submit" disabled={busy} aria-label="Do it" title="Do it" className="ink-btn size-14 shrink-0 rounded-full">
@@ -168,11 +166,18 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
             onDismiss={() => setResult(null)}
           />
         )}
-        {stamp && stamp.tone === 'ok' && (
-          <p className="animate-pop mt-3 flex items-center gap-2 text-[16px] text-ok">
-            <svg aria-hidden viewBox="0 0 17 17" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9.5l3.5 3.5L14 4" /></svg>
-            {stamp.word} on your Google Calendar
-          </p>
+        {/* One line per app the doodle changed, so a two-app doodle shows both, or which one failed. */}
+        {ran.some((r) => !r.ok || DONE[r.tool]) && (
+          <ul className="animate-pop mt-3 space-y-1">
+            {ran.filter((r) => !r.ok || DONE[r.tool]).map((r, i) => (
+              <li key={i} className={`flex items-center gap-2 text-[16px] ${r.ok ? 'text-ok' : 'text-err'}`}>
+                <svg aria-hidden viewBox="0 0 17 17" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={r.ok ? 'M3 9.5l3.5 3.5L14 4' : 'M4 4l9 9M13 4l-9 9'} />
+                </svg>
+                {r.ok ? DONE[r.tool] : `${APPS.find((a) => a.toolkit === toolkitOf(r.tool))?.name ?? 'One app'} didn’t work`}
+              </li>
+            ))}
+          </ul>
         )}
 
         <div className="mt-auto">
@@ -268,6 +273,8 @@ function Arrow() {
   );
 }
 
+const appName = (toolkit: string) => APPS.find((a) => a.toolkit === toolkit)?.name ?? toolkit;
+
 // A pencil scribbling while the server works.
 function Scribble() {
   return (
@@ -298,10 +305,10 @@ function Reply({ result, busy, onConfirm, onDecline, onDismiss }: {
   if (result.kind === 'connect') {
     return (
       <div className="animate-pop mt-8">
-        <p className="max-w-[34ch] text-[18px] text-ink-soft">First, let me into your Google Calendar. It opens in a new tab.</p>
+        <p className="max-w-[34ch] text-[18px] text-ink-soft">First, let me into your {appName(result.toolkit)}. It opens in a new tab.</p>
         <div className="mt-4 flex flex-wrap items-center gap-5">
           <a href={result.url} target="_blank" rel="noreferrer" className="ink-btn h-11 px-6 text-[16px]">
-            Connect Google Calendar
+            Connect {appName(result.toolkit)}
           </a>
           <button onClick={onDismiss} className="link-btn text-[16px]">I’ve connected it</button>
         </div>

@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Doodle } from '@/components/Doodle';
 import { PageTitle } from '@/components/dash';
-import { ACTIONS } from '@/lib/actions';
+import { ACTIONS, APPS, appsFor } from '@/lib/actions';
 import { userId } from '@/lib/history';
 
-type App = { toolkit: string; name: string; connected: boolean };
+type App = { toolkit: string; name: string; login: boolean; connected: boolean };
 type State = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ok'; apps: App[] };
 
 export default function Connections() {
@@ -61,7 +61,7 @@ export default function Connections() {
     <>
       <PageTitle title="Connected apps" />
       <p className="-mt-4 mb-8 max-w-xl text-muted">
-        Doodles reach your calendar through Composio. Connect it once and every doodle works.
+        Doodles reach your apps through Composio. Connect each one once; a doodle asks for the apps it needs.
       </p>
 
       {state.status === 'loading' && <p className="text-[17px] text-muted">Checking your apps…</p>}
@@ -69,18 +69,19 @@ export default function Connections() {
       {state.status === 'ok' && (
         <ul className="space-y-8">
           {state.apps.map((app) => {
-            const doodles = Object.entries(ACTIONS).filter(([, a]) => a.toolkit === app.toolkit);
+            const doodles = Object.entries(ACTIONS).filter(([, a]) => appsFor(a).some((x) => x.toolkit === app.toolkit));
+            const icon = APPS.find((a) => a.toolkit === app.toolkit)?.doodle ?? 'calendar';
             return (
               <li key={app.toolkit} className="sheet max-w-3xl p-6 sm:p-8">
                 <div className="flex flex-wrap items-center gap-5">
-                  <Doodle label="calendar" className="size-14 shrink-0 text-ink" weight={1.2} />
+                  <Doodle label={icon} className="size-14 shrink-0 text-ink" weight={1.2} />
                   <div className="min-w-0 flex-1">
                     <p className="text-[22px] font-extrabold text-ink">{app.name}</p>
                     <p className={`mt-0.5 flex items-center gap-1.5 text-[16px] ${app.connected ? 'text-ok' : 'text-muted'}`}>
                       <svg aria-hidden viewBox="0 0 17 17" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                         <path d={app.connected ? 'M3 9.5l3.5 3.5L14 4' : 'M4 9c3-1 6 1 9 0'} />
                       </svg>
-                      {app.connected ? 'Connected. Doodles can add to it.' : 'Not connected yet.'}
+                      {!app.login ? 'Works without a login.' : app.connected ? 'Connected.' : 'Not connected yet.'}
                     </p>
                   </div>
                   {!app.connected && (

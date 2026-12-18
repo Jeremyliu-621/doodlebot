@@ -1,6 +1,6 @@
 # doodlebot
 
-**Doodle something for your calendar.**
+**Doodle something for your day.**
 
 Draw a cake and it adds a birthday. Draw a coffee cup and it blocks 15 minutes for coffee.
 Draw a skull and it offers to cancel your next meeting.
@@ -12,8 +12,9 @@ Draw a skull and it offers to cancel your next meeting.
    600,000 doodles from Google's [Quick, Draw!](https://quickdraw.withgoogle.com/data) dataset,
    guesses as you draw. It runs in about 100 lines of plain TypeScript with no ML library.
    The whole model is a 1.6 MB download.
-3. **Composio does the thing.** Each doodle maps to one action in your Google Calendar
-   through [Composio](https://composio.dev). Gemini or Claude fills in the
+3. **Composio does the thing.** Each doodle maps to an action in Google Calendar, Gmail
+   or Slack, through [Composio](https://composio.dev). Some reach two apps at once:
+   headphones pause Slack and block an hour on your calendar. Gemini or Claude fills in the
    details: what time, which meeting, what title.
 4. **Risky doodles ask first.** Anything that deletes or moves an event shows you exactly what
    it will do and waits for a yes.

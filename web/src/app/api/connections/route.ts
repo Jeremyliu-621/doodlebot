@@ -1,17 +1,17 @@
 // Which apps this browser's user has connected, and a link to connect the rest.
 //
-// GET  /api/connections?userId=…           -> { apps: [{ toolkit, name, connected }] }
+// GET  /api/connections?userId=…           -> { apps: [{ toolkit, name, login, connected }] }
 // POST /api/connections { userId, toolkit } -> { url }
 
 import { Composio } from '@composio/core';
 import { z } from 'zod';
-import { ACTIONS } from '@/lib/actions';
+import { APPS } from '@/lib/actions';
 
 let client: Composio | undefined;
 const composio = () => (client ??= new Composio());
 
-const NAMES: Record<string, string> = { googlecalendar: 'Google Calendar', gmail: 'Gmail', github: 'GitHub' };
-const TOOLKITS = [...new Set(Object.values(ACTIONS).flatMap((a) => (a.toolkit ? [a.toolkit] : [])))];
+// Apps that need a login.
+const TOOLKITS = APPS.filter((a) => a.login).map((a) => a.toolkit);
 const UserId = z.string().min(8).max(64);
 
 export async function GET(req: Request) {
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const res = await composio().connectedAccounts.list({ userIds: [userId.data], toolkitSlugs: TOOLKITS, statuses: ['ACTIVE'] });
     const connected = new Set(res.items.map((a) => a.toolkit.slug));
     return Response.json({
-      apps: TOOLKITS.map((toolkit) => ({ toolkit, name: NAMES[toolkit] ?? toolkit, connected: connected.has(toolkit) })),
+      apps: APPS.map((a) => ({ toolkit: a.toolkit, name: a.name, login: a.login, connected: !a.login || connected.has(a.toolkit) })),
     });
   } catch (err) {
     console.error('connections failed', err);

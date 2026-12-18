@@ -1,7 +1,7 @@
 # doodlebot
 
 Draw a doodle; a small CNN guesses it in the browser (hand-written TypeScript, no ML library); Composio runs a matching action
-(Google Calendar, Gmail, GitHub) for the user. See GOAL.md for what "done" means.
+(Google Calendar, Gmail, Slack; some doodles use two) for the user. See GOAL.md for what "done" means.
 
 ## Layout
 
@@ -16,7 +16,7 @@ Draw a doodle; a small CNN guesses it in the browser (hand-written TypeScript, n
   - `src/lib/doodle.ts` turns strokes into the 28x28 model input and runs the model.
   - `src/lib/net.ts` the forward pass. Must match the architecture in `model/train.py`.
   - `scripts/check-net.ts` compares `net.ts` with PyTorch on the test vectors and times it.
-  - `src/lib/actions.ts` maps each class to an action and a Composio tool.
+  - `src/lib/actions.ts` maps each class to an action, its Composio tools, and the apps they need.
   - `src/app/api/` server routes that call Composio and Claude. Secrets stay server-side.
 
 ## Commands

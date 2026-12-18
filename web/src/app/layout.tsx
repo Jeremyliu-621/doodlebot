@@ -15,7 +15,7 @@ const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', dis
 
 export const metadata: Metadata = {
   title: 'doodlebot',
-  description: 'Doodle something for your calendar.',
+  description: 'Doodle something for your day.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

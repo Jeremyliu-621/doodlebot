@@ -19,7 +19,7 @@ export default function Overview() {
 
       <dl className="grid grid-cols-2 gap-6 lg:grid-cols-4">
         <Note seed="drawn" label="Doodles drawn" value={history.length.toString()} />
-        <Note seed="ran" label="Put on your calendar" value={ran.toString()} />
+        <Note seed="ran" label="Done in your apps" value={ran.toString()} />
         <Note seed="ms" label="Average guess" value={history.length ? `${avgMs.toFixed(1)} ms` : '–'} />
         <Note seed="fav" label="You draw most">
           {favorite ? (
