@@ -13,8 +13,8 @@ const hand = Shantell_Sans({
 const mono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'doodlebot: draw something bad, it does something useful',
-  description: 'Draw a doodle. A tiny model guesses it in your browser, and Composio does the matching thing in your calendar or inbox.',
+  title: 'doodlebot',
+  description: 'Doodle something for your calendar.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

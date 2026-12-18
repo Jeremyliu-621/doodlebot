@@ -129,7 +129,7 @@ export function Studio() {
                   id="note"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="mom's birthday, friday"
+                  placeholder="friday afternoon"
                   className="sketch-soft mt-1.5 block w-full bg-bg px-3 py-2 text-[16px] outline-none placeholder:text-faint"
                 />
                 <button type="submit" disabled={busy} className={`${primary} mt-3`}>

@@ -47,7 +47,7 @@ export function SiteNav() {
             href="/#draw"
             className="sketch-soft inline-flex h-8 items-center bg-ink px-4 text-[14px] font-semibold text-bg transition-transform hover:-translate-y-px"
           >
-            Start drawing
+            Draw
           </Link>
         </div>
       </div>
