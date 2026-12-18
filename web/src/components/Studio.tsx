@@ -3,11 +3,12 @@
 import { useCallback, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { DoodlePad, type PadHandle } from '@/components/DoodlePad';
 import { ACTIONS } from '@/lib/actions';
-import { type Strokes } from '@/components/Doodle';
+import { Doodle, DOODLES, type Strokes } from '@/components/Doodle';
 import type { Guess } from '@/lib/doodle';
 import { addEntry, userId, type Outcome } from '@/lib/history';
 import type { ActResponse } from '@/app/api/act/route';
 
+const TRY = ['birthday cake', 'coffee cup', 'skull', 'calendar']; // shown before you draw: one of each kind
 const SURE = 0.6; // below this the bot asks you to keep drawing
 
 const STAMPS: Record<string, string> = {
@@ -95,11 +96,35 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
       {/* The bot talks in the margin: what it sees, when, and how sure it is, split by pencil lines. */}
       <section aria-live="polite" className="flex min-h-full flex-col md:pt-4">
         <p key={top?.label ?? 'none'} className="animate-pop text-[clamp(2.2rem,4vw,3.2rem)] font-extrabold leading-[1.05] tracking-tight text-ink">
-          {top ? <>a {top.label}{sure ? '.' : '?'}</> : <span className="text-line-strong">start drawing</span>}
+          {top ? <>a {top.label}{sure ? '.' : '?'}</> : <>Your turn.</>}
         </p>
         <p className="mt-3 min-h-[1.6em] text-[19px] text-ink-soft">
-          {!top ? 'I’ll guess while you draw.' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
+          {!top ? 'I’ll guess while you draw. Each doodle does one thing.' : sure ? (action ? `I can ${action.says}.` : '') : 'Keep going.'}
         </p>
+
+        {!top && (
+          <>
+            <PencilRule />
+            <ul className="animate-pop -my-1">
+              {TRY.map((label) => (
+                <li key={label}>
+                  <button
+                    type="button"
+                    onClick={() => pad.current?.play(DOODLES[label])}
+                    className="group flex w-full items-center gap-4 rounded-md py-1.5 text-left"
+                  >
+                    <Doodle label={label} className="redraw-on-hover size-10 shrink-0 text-ink" weight={1.3} />
+                    <span className="min-w-0 leading-snug">
+                      <span className="block text-[17px] text-ink">{label}</span>
+                      <span className="block text-[15px] text-muted">{ACTIONS[label].says}</span>
+                    </span>
+                    <span className="ml-auto text-[14px] text-faint opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">draw it</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
 
         {sure && action?.tool && !result && (
           <>
