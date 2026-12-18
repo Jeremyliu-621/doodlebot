@@ -26,3 +26,17 @@ It should be cute and stupid to use, and technically solid underneath.
 ## Status
 
 See the git log. Update the checklist above as items land.
+
+## Hand-made UI (Dec 18)
+
+The rule, from tldraw, Excalidraw and Quick, Draw!: the drawings are hand-made, the interface
+around them stays quiet. No stock icons or emoji, and no fake props (tape, stamps, wobble filters
+on everything). A first pass with all of those looked generated; the plain doodle cards did not.
+
+- [x] Real doodles from Quick, Draw! for every class, picked by our own model as the clearest
+- [x] The studio is one sheet of paper; the bot answers next to it, in the margin
+- [x] Clear crumples the sheet; pencil cursor; the empty pad suggests a doodle and draws it faintly
+- [x] Tap any of the thirty doodles to watch it drawn on the pad and guessed live
+- [x] Dashboard history as polaroids of your own doodles
+- [ ] Connected apps and model pages in the same style
+- [ ] Looks right on a phone; keyboard works everywhere; reduced motion respected
