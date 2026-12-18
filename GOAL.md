@@ -8,7 +8,8 @@ It should be cute and stupid to use, and technically solid underneath.
 ## Done when
 
 - [ ] A model trained here classifies 30 doodle classes at 85%+ validation accuracy
-- [ ] The model runs in the browser (ONNX, WebAssembly) in under 10ms per guess
+- [ ] The model runs in the browser in under 10ms per guess, with a hand-written forward pass
+      that matches PyTorch (no ML library to download)
 - [ ] It guesses live while you draw, not only after you finish
 - [ ] Each class maps to an action. Google Calendar and Gmail actions run through Composio
 - [ ] Destructive actions (delete, send, invite) ask before they run
