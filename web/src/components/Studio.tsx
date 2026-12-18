@@ -83,20 +83,14 @@ export function Studio({ ref }: { ref?: Ref<StudioHandle> }) {
   }
 
   return (
-    <div className="grid items-start gap-10 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-14">
+    <div className="grid items-stretch gap-10 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-14">
       {/* The pad: one plain sheet, like the cards below. */}
-      <figure>
-        <div className="sheet">
-          <DoodlePad ref={pad} onGuess={onGuess} onClear={onClear} />
-        </div>
-        <figcaption className="mt-3 text-[15px] text-muted">
-          {guesses.length ? (
-            <>guessed in <span className="font-mono text-[13px] text-ink">{ms.toFixed(1)}ms</span> on your computer</>
-          ) : (
-            <>runs on your computer, nothing is uploaded</>
-          )}
-        </figcaption>
-      </figure>
+      <div className="sheet">
+        <DoodlePad ref={pad} onGuess={onGuess} onClear={onClear} />
+        {guesses.length > 0 && (
+          <span className="pointer-events-none absolute bottom-3 left-4 font-mono text-[13px] text-muted">{ms.toFixed(1)}ms</span>
+        )}
+      </div>
 
       {/* The bot talks in the margin: what it sees, when, and how sure it is, split by pencil lines. */}
       <section aria-live="polite" className="flex min-h-full flex-col md:pt-4">
