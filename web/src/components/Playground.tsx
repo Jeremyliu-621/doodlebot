@@ -13,7 +13,7 @@ export function Playground() {
 
   return (
     <>
-      <div id="draw" className="mx-auto mt-12 max-w-[980px] scroll-mt-24">
+      <div id="draw" tabIndex={-1} className="mx-auto mt-12 max-w-[980px] scroll-mt-24 outline-none">
         <Studio ref={studio} />
       </div>
 
@@ -31,8 +31,11 @@ export function Playground() {
           {Object.entries(ACTIONS).map(([label, a], i) => (
             <li key={label}>
               <button
-                onClick={() => {
-                  document.getElementById('draw')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                onClick={(e) => {
+                  const draw = document.getElementById('draw');
+                  draw?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  // From the keyboard, carry focus to the studio so Tab reaches "Do it" next.
+                  if (e.detail === 0) draw?.focus({ preventScroll: true });
                   studio.current?.play(DOODLES[label]);
                 }}
                 title={a.ask ? `${a.says} (asks first)` : a.says}
