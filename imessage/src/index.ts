@@ -2,7 +2,7 @@
 // doodle with the same model as the website, then runs that doodle's action through the website's
 // /api/act route (Composio + Gemini). Risky doodles ask you to reply "yes" first.
 import { createHash } from 'node:crypto';
-import { Spectrum } from 'spectrum-ts';
+import { Spectrum, poll } from 'spectrum-ts';
 import { imessage } from '@spectrum-ts/imessage';
 import { ACTIONS, DONE } from '../../web/src/lib/actions.ts';
 import { guess } from './see.ts';
@@ -52,7 +52,19 @@ async function chat(spaceId: string): Promise<string> {
 }
 
 // Doodles that put something on the calendar wait for "when?" before they run, per conversation.
-const askWhen = new Map<string, { label: string; at: number }>();
+const askWhen = new Map<string, { label: string; at: number; choices?: Map<string, string> }>();
+
+// The poll's choices: what the button says, and what we tell the model. Typing a time still works.
+function whenChoices(): [string, string][] {
+  const hour = Number(new Date().toLocaleString('en-US', { timeZone: TIMEZONE, hour: 'numeric', hour12: false }));
+  const out: [string, string][] = [['right now', 'now']];
+  if (hour < 16) out.push(['later today', 'today at 5pm']);
+  else if (hour < 20) out.push(['tonight', 'today at 8pm']);
+  out.push(['tomorrow morning', 'tomorrow at 9am'], ['tomorrow afternoon', 'tomorrow at 2pm']);
+  const sat = new Date().getDay() === 6 ? 'next saturday at 11am' : 'this saturday at 11am';
+  out.push(['saturday', sat]);
+  return out;
+}
 const WHEN_TTL = 10 * 60_000;
 const makesEvent = (label: string) => ACTIONS[label]?.tools?.includes('GOOGLECALENDAR_CREATE_EVENT') ?? false;
 
@@ -85,6 +97,19 @@ function say(r: ActResponse, spaceId: string, label: string): string {
   return r.text;
 }
 
+// Runs a calendar doodle for a time, picked on the poll or typed.
+async function runWhen(space: { id: string; responding<T>(fn: () => T | Promise<T>): Promise<T> }, userId: string, label: string, note: string, said: string) {
+  const r = await space.responding(() => act(userId, label, undefined, note));
+  let reply: string;
+  if (r.kind === 'connect') {
+    // Keep the doodle; once they've connected, the time is all we need again.
+    askWhen.set(space.id, { label, at: Date.now() });
+    reply = `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen text me the time again.`;
+  } else reply = say(r, space.id, label);
+  lastDoodle.set(space.id, `a ${label}, for "${said}". result: ${reply.replace(/https?:\S+/g, '<link>')}`);
+  return reply;
+}
+
 console.log(`doodlebot on iMessage. actions go to ${ACT_URL}`);
 
 for await (const [space, message] of app.messages) {
@@ -95,7 +120,7 @@ for await (const [space, message] of app.messages) {
 
   if (c.type === 'attachment' && c.mimeType.startsWith('image/')) {
     await message.read();
-    const reply = await space.responding(async () => {
+    const reply = await space.responding(async (): Promise<string | { text: string; poll?: string[] }> => {
       const g = guess(await c.read());
       console.log(new Date().toISOString(), g.map((x) => `${x.label} ${Math.round(x.p * 100)}%`).join(', '));
       const top = g[0];
@@ -105,14 +130,29 @@ for await (const [space, message] of app.messages) {
       const head = `a ${top.label}! (${Math.round(top.p * 100)}% sure)`;
       askWhen.delete(space.id);
       if (makesEvent(top.label)) {
-        askWhen.set(space.id, { label: top.label, at: Date.now() });
-        return `${head}\ni can ${ACTIONS[top.label]!.says}.\n\nwhen? (like "friday at 3", "tomorrow morning for 2 hours", or "now")`;
+        const choices = whenChoices();
+        askWhen.set(space.id, { label: top.label, at: Date.now(), choices: new Map(choices) });
+        return { text: `${head}\ni can ${ACTIONS[top.label]!.says}. when?`, poll: choices.map(([title]) => title) };
       }
       const out = say(await act(userId, top.label), space.id, top.label);
       lastDoodle.set(space.id, `a ${top.label}. doodlebot replied: ${out.replace(/https?:\S+/g, '<link>')}`);
       return `${head}\n\n${out}`;
     });
-    remember(space.id, { role: 'user', content: '(sent a drawing)' }, { role: 'assistant', content: reply });
+    const out = typeof reply === 'string' ? { text: reply } : reply;
+    remember(space.id, { role: 'user', content: '(sent a drawing)' }, { role: 'assistant', content: out.text });
+    await space.send(out.text);
+    if ('poll' in out && out.poll) await space.send(poll('when?', out.poll));
+    continue;
+  }
+
+  // A tap on the "when?" poll: run the doodle for that time.
+  if (c.type === 'poll_option' && c.selected) {
+    const when = askWhen.get(space.id);
+    const note = when?.choices?.get(c.title);
+    if (!when || !note || Date.now() - when.at > WHEN_TTL) continue;
+    askWhen.delete(space.id);
+    const reply = await runWhen(space, userId, when.label, note, c.title);
+    remember(space.id, { role: 'user', content: `(picked "${c.title}")` }, { role: 'assistant', content: reply });
     await space.send(reply);
     continue;
   }
@@ -129,13 +169,7 @@ for await (const [space, message] of app.messages) {
         reply = 'okay, never mind.';
       } else {
         const note = /^\s*(now|asap|right now|whenever|any ?time)\s*[.!]*\s*$/i.test(c.text) ? 'now' : c.text;
-        const r = await space.responding(() => act(userId, when.label, undefined, note));
-        if (r.kind === 'connect') {
-          // Keep the doodle; once they've connected, the time is all we need again.
-          askWhen.set(space.id, { label: when.label, at: Date.now() });
-          reply = `first, let me into your ${r.toolkit}:\n${r.url}\n\nthen text me the time again.`;
-        } else reply = say(r, space.id, when.label);
-        lastDoodle.set(space.id, `a ${when.label}, for "${c.text}". result: ${reply.replace(/https?:\S+/g, '<link>')}`);
+        reply = await runWhen(space, userId, when.label, note, c.text);
       }
     } else if (wait && /^\s*(y|yes|yep|yeah|do it|ok)\b/i.test(c.text)) {
       pending.delete(space.id);
