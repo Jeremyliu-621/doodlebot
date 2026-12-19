@@ -12,7 +12,8 @@ const composio = () => (client ??= new Composio());
 
 // Apps that need a login.
 const TOOLKITS = APPS.filter((a) => a.login).map((a) => a.toolkit);
-const UserId = z.string().min(8).max(64);
+// Only the random ids the site makes (lib/history.ts); other ids (iMessage, tests) are off limits.
+const UserId = z.string().regex(/^doodle-[0-9a-f-]{36}$/, 'web ids only');
 
 export async function GET(req: Request) {
   const userId = UserId.safeParse(new URL(req.url).searchParams.get('userId'));

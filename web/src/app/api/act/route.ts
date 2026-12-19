@@ -18,7 +18,8 @@ import { generate, pickModels } from '@/lib/model';
 let client: Composio<VercelProvider> | undefined;
 const getComposio = () => (client ??= new Composio({ provider: new VercelProvider() }));
 const Body = z.object({
-  userId: z.string().min(8).max(64),
+  // Only the random ids the site makes (lib/history.ts); other ids (iMessage, tests) are off limits.
+  userId: z.string().regex(/^doodle-[0-9a-f-]{36}$/, 'web ids only'),
   label: z.string(),
   note: z.string().max(300).optional(),
   timezone: z.string().max(64).default('UTC'),
